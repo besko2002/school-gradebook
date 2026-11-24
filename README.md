@@ -71,9 +71,10 @@ Apply it to an existing database with `php artisan migrate`, never `migrate:fres
 **Pre-migration blank scores:** the manual-edit marker did not exist before this
 migration. A score that a teacher intentionally cleared before upgrading has no
 marker, so it may look like an untouched blank and be filled by the first import.
-Review each draft quarter before importing. To protect a cleared row, set it or
-clear it again after migration so the manual-edit marker is recorded; otherwise
-the first import may fill it from a released attempt.
+Review each draft quarter before importing. To protect a cleared row after
+migration, enter a valid score and save the gradebook, then clear that score and
+save again. Saving an already blank row does not record a manual edit. Without
+the marker, the first import may fill the row from a released attempt.
 
 ### Transfer verification
 

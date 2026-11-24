@@ -344,8 +344,9 @@ enter a score to change a protected manual value; no force-reimport option exist
 
 The manual-edit marker is added by this migration. A score intentionally cleared
 before the upgrade has no marker, so it may look like an untouched blank and be
-filled by the first import. Review draft quarters before importing; set or clear
-those rows after migration to record the marker and protect them.
+filled by the first import. Review draft quarters before importing. To protect a
+cleared row, enter a valid score and save, then clear it and save again; saving an
+already blank row does not record the marker.
 
 The response shows imported/skipped rows and reasons directly rather than putting
 large rosters into cookie-backed flash sessions. Both preview and confirmation

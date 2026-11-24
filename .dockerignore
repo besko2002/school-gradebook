@@ -1,0 +1,60 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+auth.json
+
+# Version control and dependencies
+.git/
+/vendor/
+/node_modules/
+
+# Test and coverage output
+/.phpunit.cache/
+.phpunit.result.cache
+/coverage/
+*.sqlite
+*.sqlite3
+
+# Build output
+/public/build/
+/public/hot
+/public/storage/
+
+# Logs and local caches
+*.log
+/storage/pail/
+/bootstrap/cache/*
+!/bootstrap/cache/.gitignore
+
+# Framework runtime caches and compiled views
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+/storage/logs/*
+!/storage/logs/.gitignore
+
+# Generated browser evidence and locally uploaded materials
+/storage/app/verification/*
+!/storage/app/verification/.gitignore
+/storage/app/materials/*
+!/storage/app/materials/.gitignore
+/storage/app/private/*
+!/storage/app/private/.gitignore
+/storage/app/public/*
+!/storage/app/public/.gitignore
+
+# Local keys and OS/editor files
+/storage/*.key
+.DS_Store
+Thumbs.db
+/.idea/
+/.vscode/
+/.fleet/
+/.nova/
+/.zed/
