@@ -4,7 +4,6 @@ services:
       context: .
       dockerfile: Dockerfile
     image: school-gradebook:latest
-    container_name: school-gradebook-app
     restart: unless-stopped
     working_dir: /var/www/html
 
@@ -15,31 +14,33 @@ services:
       - DB_DATABASE=gradebook
       - DB_USERNAME=gradebook
       - DB_PASSWORD=${DB_PASSWORD:?set DB_PASSWORD}
-      - APP_NAME="School Gradebook"
-      - APP_DEBUG=true
+      - APP_NAME=School Gradebook
+      - APP_ENV=local
       - APP_KEY=${APP_KEY:?set APP_KEY}
+      - APP_URL=http://127.0.0.1:${GRADEBOOK_PORT:-8000}
+      - CACHE_STORE=file
+      - SESSION_DRIVER=file
+      - QUEUE_CONNECTION=sync
 
     volumes:
-      - .:/var/www/html:cached
+      - app_storage:/var/www/html/storage/app
 
     depends_on:
       db:
         condition: service_healthy
 
-    # Health check - Laravel default route
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/"]
-      interval: 30s
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/up"]
+      interval: 5s
       timeout: 10s
       retries: 3
 
     # Publish port 8000 on loopback for loopback access
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${GRADEBOOK_PORT:-8000}:8000"
 
   db:
     image: postgres:16-alpine
-    container_name: school-gradebook-db
     restart: unless-stopped
     environment:
       - POSTGRES_DB=gradebook
@@ -47,9 +48,6 @@ services:
       - POSTGRES_PASSWORD=${DB_PASSWORD:?set DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gradebook -d gradebook"]
       interval: 30s
@@ -57,4 +55,5 @@ services:
       retries: 3
 
 volumes:
+  app_storage:
   postgres_data:

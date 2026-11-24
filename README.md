@@ -19,6 +19,29 @@ The shared UI follows HR Management's warm-paper, bold-outline Wink theme.
 - Assigned teachers can explicitly preview and import released quiz scores into
   one linked draft-quarter assessment. Nothing imports automatically.
 
+## Run locally with Docker
+
+From `school-gradebook/`, start Docker and choose a project name for the demo.
+Create the environment file once so the database password and application key
+stay the same across restarts.
+
+```sh
+umask 077
+if [ ! -f .env.docker ]; then
+  printf 'APP_KEY=base64:%s\nDB_PASSWORD=%s\nGRADEBOOK_PORT=8086\n' \
+    "$(openssl rand -base64 32)" "$(openssl rand -hex 24)" > .env.docker
+fi
+docker compose --env-file .env.docker -p gradebook-demo up -d --build --wait
+docker compose --env-file .env.docker -p gradebook-demo exec -T app \
+  php artisan migrate --seed --force
+```
+
+Open `http://127.0.0.1:8086/login`. The demo teacher is `teacher@test.com` and
+the demo student is `S-1001`. Both use the password `password`. The seed command
+is for a local demo database. PostgreSQL and uploaded files persist in separate
+Docker volumes. To stop the demo and keep its data, run
+`docker compose --env-file .env.docker -p gradebook-demo down`.
+
 ## Explicit released-quiz score transfer
 
 1. Open the quiz's class → **Quarter gradebooks** and open the intended quarter.
