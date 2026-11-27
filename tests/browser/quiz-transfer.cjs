@@ -22,10 +22,10 @@ fs.mkdirSync(output, { recursive: true });
         page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
     }
     async function login(page, role, identifier) {
-        await page.goto(`${base}/login/${role}`);
-        await page.locator(role === 'student' ? '#student-number' : '#email').fill(identifier);
+        await page.goto(`${base}/login`);
+        await page.locator('#identifier').fill(identifier);
         await page.locator('#password').fill('password');
-        await page.getByRole('button', { name: `Sign in as ${role}`, exact: true }).click();
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await page.waitForURL(role === 'teacher' ? '**/dashboard' : '**/results');
     }
     try {
@@ -46,7 +46,7 @@ fs.mkdirSync(output, { recursive: true });
         await teacher.getByRole('button', { name: 'Save quiz', exact: true }).click();
         await teacher.getByRole('button', { name: 'Publish quiz', exact: true }).click();
         const reviewUrl = await teacher.getByRole('link', { name: 'Review attempts', exact: true }).getAttribute('href');
-        await login(student, 'student', 'S-1001');
+        await login(student, 'student', 'student1@test.com');
         await student.goto(base + '/learning/classes/1');
         await student.getByRole('button', { name: 'Start / resume quiz', exact: true }).click();
         await student.getByLabel('Nucleus', { exact: true }).check();

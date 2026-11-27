@@ -28,10 +28,10 @@ fs.mkdirSync(output, { recursive: true });
     }
     const shot = (page, name) => page.screenshot({ path: path.join(output, name + '.png'), fullPage: true });
     try {
-        await admin.goto(base + '/login/admin');
-        await admin.locator('#email').fill('admin@test.com');
+        await admin.goto(base + '/login');
+        await admin.locator('#identifier').fill('admin@test.com');
         await admin.locator('#password').fill('password');
-        await admin.getByRole('button', { name: 'Sign in as administrator', exact: true }).click();
+        await admin.getByRole('button', { name: 'Sign in', exact: true }).click();
         await admin.waitForURL('**/admin/dashboard');
         await admin.getByRole('link', { name: 'Guardians', exact: true }).click();
         await admin.getByLabel('Guardian name', { exact: true }).fill('Browser Guardian');

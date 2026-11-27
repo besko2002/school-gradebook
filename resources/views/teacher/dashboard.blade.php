@@ -1,37 +1,33 @@
 @extends('layouts.app')
 
-@section('title', 'Teaching dashboard')
+@section('title', $pageTitle)
 
 @section('content')
-    <header class="hero with-action">
-        <div>
-            <h1>Teaching dashboard</h1>
-            <p>Welcome, {{ $user->name }}. Manage your courses, rosters, and grades.</p>
-        </div>
-        <a class="button secondary" href="#create-course">Create a course</a>
+    <header class="hero">
+        <h1>{{ $pageTitle }}</h1>
     </header>
 
-    <section class="section" aria-labelledby="teaching-courses">
-        <div class="section-heading"><h2 id="teaching-courses">Courses</h2></div>
-        <div class="grid">
-            @forelse ($classrooms as $classroom)
-                <a class="course-card" href="{{ route('teacher.classes.show', $classroom) }}">
-                    <span class="course-code">{{ $classroom->code }}</span>
-                    <h3>{{ $classroom->name }}</h3>
-                    <small>{{ $classroom->semester }}</small>
-                    <span class="open">Open gradebook <span aria-hidden="true">→</span></span>
-                </a>
-            @empty
-                <div class="panel empty">Create a course to start inviting students and publishing grades.</div>
-            @endforelse
-        </div>
-    </section>
+    @if ($portalSection === 'courses')
+        <section class="section" aria-labelledby="teaching-courses">
+            <div class="section-heading"><h2 id="teaching-courses">Courses</h2></div>
+            <div class="grid">
+                @forelse ($classrooms as $classroom)
+                    <a class="course-card" href="{{ route('teacher.classes.show', $classroom) }}">
+                        <span class="course-code">{{ $classroom->code }}</span>
+                        <h3>{{ $classroom->name }}</h3>
+                        <small>{{ $classroom->semester }}</small>
+                        <span class="open">Open gradebook <span aria-hidden="true">→</span></span>
+                    </a>
+                @empty
+                    <div class="panel empty">Create a course to start inviting students and publishing grades.</div>
+                @endforelse
+            </div>
+        </section>
 
-    <div class="split">
-        <section class="section panel" aria-labelledby="draft-assessments">
-            <div class="section-heading"><h2 id="draft-assessments">Draft assessments</h2></div>
+    @elseif ($portalSection === 'drafts')
+        <section id="draft-assessments" class="section panel">
             <ul class="list">
-                @forelse (($drafts ?? $classrooms->flatMap->assessments->where('status', 'draft')) as $assessment)
+                @forelse ($drafts as $assessment)
                     <li>
                         <div>
                             <strong>{{ $assessment->title }}</strong>
@@ -45,8 +41,8 @@
             </ul>
         </section>
 
-        <section class="section panel" aria-labelledby="create-course">
-            <h2 id="create-course">Create a course</h2>
+    @elseif ($portalSection === 'create')
+        <section id="create-course" class="section panel">
             <form class="form" method="POST" action="{{ route('teacher.classes.store') }}">
                 @csrf
                 <div class="field">
@@ -64,5 +60,5 @@
                 <div><button type="submit" class="button">Create course</button></div>
             </form>
         </section>
-    </div>
+    @endif
 @endsection

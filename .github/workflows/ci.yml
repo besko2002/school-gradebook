@@ -1,0 +1,36 @@
+name: school-gradebook
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gradebook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure an isolated database
+        run: |
+          umask 077
+          printf 'APP_KEY=base64:%s\nDB_PASSWORD=%s\n' \
+            "$(openssl rand -base64 32)" "$(openssl rand -hex 24)" > .env.ci
+          docker compose --env-file .env.ci -p gradebook-ci up -d --wait db
+          docker compose --env-file .env.ci -p gradebook-ci exec -T db \
+            createdb -U gradebook gradebook_ci
+      - name: Build the gradebook image
+        run: docker compose --env-file .env.ci -p gradebook-ci build app
+      - name: Run tests and compile Blade templates
+        run: |
+          docker compose --env-file .env.ci -p gradebook-ci run --rm -T --no-deps \
+            --user root -e APP_ENV=testing -e DB_DATABASE=gradebook_ci \
+            -e CACHE_STORE=array -e SESSION_DRIVER=array app sh -ec '
+              touch .env.testing
+              php vendor/bin/pest --colors=never
+              php artisan view:cache
+            '

@@ -1,6 +1,6 @@
-<div class="table-scroll section"><table><thead><tr><th>Category</th><th>Points</th><th>Percentage</th><th>Weight</th><th>Contribution</th></tr></thead><tbody>
+<div class="table-scroll section"><table><thead><tr><th scope="col">Category</th><th scope="col">Points</th><th scope="col">Percentage</th><th scope="col">Weight</th><th scope="col">Contribution</th></tr></thead><tbody>
 @foreach ($result['categories'] as $category)
-<tr><th>{{ $category['label'] }}</th><td>{{ $category['earned'] }} / {{ $category['possible'] }}@if ($category['missing']) · {{ $category['missing'] }} ungraded @endif</td><td>{{ \App\Actions\QuarterCalculation::rounded($category['percentage']) }}%</td><td>{{ $category['weight'] }}%</td><td>{{ \App\Actions\QuarterCalculation::rounded($category['contribution']) }}</td></tr>
+<tr><th scope="row">{{ $category['label'] }}</th><td>{{ $category['earned'] }} / {{ $category['possible'] }}@if ($category['missing']) · {{ $category['missing'] }} ungraded @endif</td><td>{{ \App\Actions\QuarterCalculation::rounded($category['percentage']) }}%</td><td>{{ $category['weight'] }}%</td><td>{{ \App\Actions\QuarterCalculation::rounded($category['contribution']) }}</td></tr>
 @endforeach
 </tbody></table></div>
 @foreach ($result['categories'] as $category)

@@ -1,7 +1,21 @@
 @extends('layouts.app')
 @section('title', 'Published quarter result')
 @section('content')
-<header class="hero"><h1>{{ $snapshot['class_name'] }} · {{ $snapshot['quarter_name'] }}</h1><p>{{ $snapshot['semester_name'] }} · {{ $snapshot['school_year'] }} · Published {{ $publication->published_at->toIso8601String() }} by user #{{ $publication->published_by }}</p><span class="badge published">Immutable published quarter</span></header>
-<section class="panel section"><h2>Calculation policy</h2><p>{{ $snapshot['policy']['formula'] }}. {{ $snapshot['policy']['empty_categories'] }} {{ $snapshot['policy']['missing'] }} {{ $snapshot['policy']['precision'] }}</p><p>Category values below are rounded for display; the total is calculated before those display-rounding steps.</p></section>
-@foreach ($results as $result)<section class="panel section"><h2>{{ $result['name'] }} · Quarter grade: {{ $result['grade'] }}%</h2>@include('quarters.breakdown', ['result' => $result])</section>@endforeach
+    <header class="hero">
+        <h1>{{ $snapshot['class_name'] }} · {{ $snapshot['quarter_name'] }}</h1>
+        <p>
+            {{ $snapshot['semester_name'] }} · {{ $snapshot['school_year'] }} ·
+            Published <time datetime="{{ $publication->published_at->toIso8601String() }}">{{ $publication->published_at->toFormattedDateString() }}</time>
+        </p>
+    </header>
+    @foreach ($results as $result)
+        <section class="panel section">
+            <h2>{{ $result['name'] }} · Quarter grade: {{ $result['grade'] }}%</h2>
+            @if (!empty($result['correction']))
+                <p class="muted">Corrected {{ \Illuminate\Support\Carbon::parse($result['correction']['corrected_at'])->toFormattedDateString() }} · revision #{{ $result['correction']['revision'] }}. The original published snapshot is preserved; the correction reason is available to authorized staff only.</p>
+            @endif
+            <p class="muted">Each category counts toward the quarter grade according to its weight. The total uses the category values before rounding.</p>
+            @include('quarters.breakdown', ['result' => $result])
+        </section>
+    @endforeach
 @endsection

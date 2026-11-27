@@ -23,10 +23,10 @@ fs.mkdirSync(output, { recursive: true });
         mask: [page.locator('#activation-url'), page.locator('#guardian-access-url')],
     });
     async function login(page, role, identifier, secret = password) {
-        await page.goto(`${base}/login/${role}`);
-        await page.locator(role === 'student' ? '#student-number' : '#email').fill(identifier);
+        await page.goto(`${base}/login`);
+        await page.locator('#identifier').fill(identifier);
         await page.locator('#password').fill(secret);
-        await page.getByRole('button', { name: role === 'admin' ? 'Sign in as administrator' : `Sign in as ${role}`, exact: true }).click();
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await page.waitForURL(role === 'admin' ? '**/admin/dashboard' : role === 'teacher' ? '**/dashboard' : '**/results');
     }
     async function activate(page, url, role) {
@@ -139,7 +139,7 @@ fs.mkdirSync(output, { recursive: true });
         await expect(teacher.locator('.course-card')).toHaveCount(1);
         await expect(teacher.locator('.course-card')).toContainText('Release Science');
         await activate(student, studentActivation, 'student');
-        await login(student, 'student', 'R-1001');
+        await login(student, 'student', 'release.student@example.test');
         await expect(student.locator('.course-card')).toHaveCount(1);
         await expect(student.locator('.course-card')).toContainText('Release Science');
         pass('Admin creates academic setup, provisions accounts, assigns/enrolls; new teacher/student activate and sign in');

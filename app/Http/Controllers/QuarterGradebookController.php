@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\{QuarterCalculation, QuarterGradebooks};
 use App\Models\{Assessment, Classroom, Quarter, QuarterGradebook, QuarterPublication, SemesterPublication};
 use App\Support\ClassAccess;
+use App\Support\PublishedResults;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -32,7 +33,12 @@ class QuarterGradebookController extends Controller
     {
         ClassAccess::teacher($request->user(), $book->classroom);
         $book->load(['quarter', 'assessments.grades.student', 'publication']);
-        return view('quarters.show', ['book' => $book, 'results' => $book->publication?->snapshot['results'] ?? $calculation->calculate($book)]);
+        return view('quarters.show', [
+            'book' => $book,
+            'results' => $book->publication
+                ? PublishedResults::quarterSnapshot($book->publication)['results']
+                : $calculation->calculate($book),
+        ]);
     }
 
     public function weights(Request $request, QuarterGradebook $book, QuarterGradebooks $action)
@@ -104,6 +110,9 @@ class QuarterGradebookController extends Controller
 
     private function visibleResults(Request $request, Classroom $classroom, array $snapshot): array
     {
+        if ($request->user()->role === 'admin') {
+            return $snapshot['results'];
+        }
         if ($request->user()->role === 'teacher') {
             ClassAccess::teacher($request->user(), $classroom);
             return $snapshot['results'];
@@ -114,14 +123,14 @@ class QuarterGradebookController extends Controller
 
     public function quarterReport(Request $request, QuarterPublication $publication)
     {
-        $snapshot = $publication->snapshot;
+        $snapshot = PublishedResults::quarterSnapshot($publication);
         $results = $this->visibleResults($request, $publication->gradebook->classroom, $snapshot);
         return response()->view('quarters.report', compact('publication', 'snapshot', 'results'))->header('Cache-Control', 'private, no-store');
     }
 
     public function semesterReport(Request $request, SemesterPublication $publication)
     {
-        $snapshot = $publication->snapshot;
+        $snapshot = PublishedResults::semesterSnapshot($publication);
         $results = $this->visibleResults($request, $publication->classroom, $snapshot);
         return response()->view('quarters.semester', compact('publication', 'snapshot', 'results'))->header('Cache-Control', 'private, no-store');
     }

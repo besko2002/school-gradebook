@@ -377,6 +377,12 @@ class PhaseOneTest extends TestCase
             ->assertOk()
             ->assertSee('Visible Class')
             ->assertDontSee('Hidden Class')
+            ->assertDontSee('Published Quiz')
+            ->assertDontSee('id="invite-token"', false);
+
+        $this->get(route('student.results', ['view' => 'grades']))
+            ->assertOk()
+            ->assertDontSee('id="invite-token"', false)
             ->assertSee('Published Quiz')
             ->assertDontSee('Draft Project')
             ->assertDontSee('Hidden Exam')
@@ -398,57 +404,76 @@ class PhaseOneTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
-    public function separate_sign_in_pages_exist_for_each_role(): void
+    public function sign_in_has_one_form_and_old_links_redirect_to_it(): void
     {
-        $this->get(route('login'))->assertOk()->assertSee('Choose your portal');
-        $this->get(route('login.student'))->assertOk()->assertSee('Student sign-in');
-        $this->get(route('login.teacher'))->assertOk()->assertSee('Teacher sign-in');
-        $this->get(route('login.admin'))->assertOk()->assertSee('Admin sign-in');
+        $this->get(route('login'))->assertOk()->assertSee('Email')->assertDontSee('Email or student number')
+            ->assertDontSee('Choose your portal');
+        foreach (['student', 'teacher', 'admin'] as $role) {
+            $this->get(route("login.{$role}"))->assertRedirect(route('login'));
+        }
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
-    public function student_signs_in_with_a_student_number(): void
+    public function student_signs_in_with_email_and_student_number_is_rejected(): void
     {
-        $student = User::factory()->student()->create([
-            'student_number' => 'S-4001',
-            'is_active' => true,
-        ]);
+        $student = User::factory()->student()->create(['student_number' => 'S-4001']);
 
-        $this->post(route('login.student.submit'), [
-            'student_number' => 'S-4001',
+        $this->post(route('login.post'), [
+            'identifier' => 'S-4001',
+            'password' => 'password',
+        ])->assertSessionHasErrors('identifier');
+        $this->assertGuest();
+
+        $this->post(route('login.post'), [
+            'identifier' => $student->email,
             'password' => 'password',
         ])->assertRedirect('/');
-
         $this->assertAuthenticatedAs($student);
+        $this->get('/')->assertRedirect(route('student.results'));
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
-    public function teachers_and_admins_sign_in_with_email_on_their_own_portals(): void
+    public function portal_links_send_guests_to_sign_in_and_enforce_roles(): void
     {
-        $teacher = User::factory()->teacher()->create(['email' => 'teacher-portal@example.test']);
-        $this->post(route('login.teacher.submit'), [
-            'email' => 'teacher-portal@example.test',
+        $studentPortal = route('student.results', ['view' => 'join']);
+        $teacherPortal = route('teacher.dashboard', ['view' => 'drafts']);
+
+        $this->get($studentPortal)->assertRedirect(route('login'));
+        $this->get($teacherPortal)->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->teacher()->create())->get($studentPortal)->assertForbidden();
+        $this->actingAs(User::factory()->student()->create())->get($teacherPortal)->assertForbidden();
+    }
+
+    #[\PHPUnit\Framework\Attributes\Test]
+    public function staff_sign_in_with_email_and_the_account_determines_access(): void
+    {
+        $teacher = User::factory()->teacher()->create();
+        $this->post(route('login.post'), [
+            'identifier' => $teacher->email,
             'password' => 'password',
+            'role' => 'admin',
         ])->assertRedirect('/');
         $this->assertAuthenticatedAs($teacher);
-
+        $this->get('/')->assertRedirect(route('teacher.dashboard'));
+        $this->get(route('admin.dashboard'))->assertForbidden();
         auth()->logout();
 
-        $admin = User::factory()->admin()->create(['email' => 'admin-portal@example.test']);
-        $this->post(route('login.admin.submit'), [
-            'email' => 'admin-portal@example.test',
+        $admin = User::factory()->admin()->create();
+        $this->post(route('login.post'), [
+            'identifier' => $admin->email,
             'password' => 'password',
         ])->assertRedirect('/');
         $this->assertAuthenticatedAs($admin);
+        $this->get('/')->assertRedirect(route('admin.dashboard'));
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
-    public function portals_enforce_their_role_and_reject_inactive_accounts(): void
+    public function shared_sign_in_rejects_wrong_passwords_and_inactive_accounts(): void
     {
-        $admin = User::factory()->admin()->create(['email' => 'wrong-portal@example.test']);
-        $this->post(route('login.teacher.submit'), [
-            'email' => 'wrong-portal@example.test',
-            'password' => 'password',
+        $teacher = User::factory()->teacher()->create();
+        $this->post(route('login.post'), [
+            'identifier' => $teacher->email,
+            'password' => 'incorrect-password',
         ])->assertSessionHas('error');
         $this->assertGuest();
 
@@ -456,8 +481,8 @@ class PhaseOneTest extends TestCase
             'student_number' => 'S-4002',
             'is_active' => false,
         ]);
-        $this->post(route('login.student.submit'), [
-            'student_number' => 'S-4002',
+        $this->post(route('login.post'), [
+            'identifier' => $inactive->email,
             'password' => 'password',
         ])->assertSessionHas('error');
         $this->assertGuest();
@@ -465,7 +490,25 @@ class PhaseOneTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
-    public function provisioned_student_can_activate_then_sign_in_with_student_number(): void
+    public function gradebook_pages_are_private_and_inactive_accounts_lose_existing_access(): void
+    {
+        $teacher = $this->signInAsTeacher();
+        $this->get(route('teacher.dashboard'))->assertOk()
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertHeader('X-Frame-Options', 'DENY');
+
+        $teacher->update(['is_active' => false]);
+        $this->getJson('/api/me')->assertUnauthorized();
+        $this->assertGuest();
+
+        $this->actingAs($teacher);
+        $this->get(route('teacher.dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    #[\PHPUnit\Framework\Attributes\Test]
+    public function provisioned_student_can_activate_then_sign_in_with_email(): void
     {
         $this->signInAsAdmin();
 
@@ -493,8 +536,8 @@ class PhaseOneTest extends TestCase
 
         auth()->logout();
 
-        $this->post(route('login.student.submit'), [
-            'student_number' => 'S-5001',
+        $this->post(route('login.post'), [
+            'identifier' => $student->email,
             'password' => 'student-password-123',
         ])->assertRedirect('/');
         $this->assertAuthenticatedAs($student->fresh());

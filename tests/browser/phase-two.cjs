@@ -19,10 +19,10 @@ fs.mkdirSync(output, { recursive: true });
     page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
     const shot = name => page.screenshot({ path: path.join(output, name + '.png'), fullPage: true });
     const login = async (role, identifier) => {
-        await page.goto(`${base}/login/${role}`);
-        await page.locator(role === 'student' ? '#student-number' : '#email').fill(identifier);
+        await page.goto(`${base}/login`);
+        await page.locator('#identifier').fill(identifier);
         await page.locator('#password').fill('password');
-        await page.getByRole('button', { name: role === 'admin' ? 'Sign in as administrator' : `Sign in as ${role}`, exact: true }).click();
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await page.waitForURL(role === 'admin' ? '**/admin/dashboard' : role === 'student' ? '**/results' : '**/dashboard');
     };
     const logout = async () => {
@@ -85,7 +85,7 @@ fs.mkdirSync(output, { recursive: true });
         console.log('PASS teacher publishes lesson with private material and two-question quiz');
         await logout();
 
-        await login('student', 'S-1001');
+        await login('student', 'student1@test.com');
         await page.goto(learning);
         await page.getByRole('link', { name: 'Discover the cell', exact: true }).click();
         const downloadEvent = page.waitForEvent('download');
@@ -121,7 +121,7 @@ fs.mkdirSync(output, { recursive: true });
         console.log('PASS teacher reviews attempt and releases result');
         await logout();
 
-        await login('student', 'S-1001');
+        await login('student', 'student1@test.com');
         await page.goto(attemptUrl);
         await expect(page.getByRole('heading', { name: 'Your score: 2 / 2', exact: true })).toBeVisible();
         expect(await page.content()).not.toContain('Correct answer:');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\GuardianAccess;
 use App\Models\{GuardianStudentLink, SemesterPublication, User};
+use App\Support\PublishedResults;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 
@@ -54,7 +55,7 @@ class GuardianPortalController extends Controller
     {
         // Do not trust the selector, previous request, URL or a published roster alone.
         $this->requireStudent($request, $student->id);
-        $snapshot = $publication->snapshot;
+        $snapshot = PublishedResults::semesterSnapshot($publication);
         abort_unless(isset($snapshot['results'][(string) $student->id]), 404);
         $results = [$snapshot['results'][(string) $student->id]];
         $students = $this->students($request);

@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('portal.css') }}">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 @php
     $user = auth()->user();
     $initials = \Illuminate\Support\Str::of($user->name)
@@ -52,6 +53,7 @@
                     <p class="nav-group-title">People</p>
                     <a class="nav-link" href="{{ route('admin.teachers') }}" @if (request()->routeIs('admin.teachers*')) aria-current="page" @endif>Teachers</a>
                     <a class="nav-link" href="{{ route('admin.students') }}" @if (request()->routeIs('admin.students*')) aria-current="page" @endif>Students</a>
+                    <a class="nav-link" href="{{ route('admin.roster-import.index') }}" @if (request()->routeIs('admin.roster-import.*')) aria-current="page" @endif>Roster import</a>
                     <a class="nav-link" href="{{ route('admin.guardians.index') }}" @if (request()->routeIs('admin.guardians.*')) aria-current="page" @endif>Guardians</a>
                 </div>
 
@@ -62,13 +64,25 @@
             @elseif ($user->role === 'teacher')
                 <div class="nav-group">
                     <p class="nav-group-title">Teaching</p>
-                    <a class="nav-link" href="{{ route('teacher.dashboard') }}" @if (request()->routeIs('teacher.dashboard')) aria-current="page" @endif>Dashboard</a>
+                    <a class="nav-link" href="{{ route('teacher.dashboard') }}" @if ((request()->routeIs('teacher.dashboard') && ($portalSection ?? null) === 'courses') || request()->routeIs('teacher.classes.show', 'learning.*')) aria-current="page" @endif>My courses</a>
+                    <a class="nav-link" href="{{ route('teacher.dashboard', ['view' => 'drafts']) }}" @if (request()->routeIs('teacher.dashboard') && ($portalSection ?? null) === 'drafts') aria-current="page" @endif>Draft assessments</a>
+                    <a class="nav-link" href="{{ route('teacher.announcements.index') }}" @if (request()->routeIs('teacher.announcements.*')) aria-current="page" @endif>Announcements</a>
+                </div>
+                <div class="nav-group">
+                    <p class="nav-group-title">Course setup</p>
+                    <a class="nav-link" href="{{ route('teacher.dashboard', ['view' => 'create']) }}" @if (request()->routeIs('teacher.dashboard') && ($portalSection ?? null) === 'create') aria-current="page" @endif>Create a course</a>
                 </div>
             @else
                 <div class="nav-group">
                     <p class="nav-group-title">Learning</p>
+                    <a class="nav-link" href="{{ route('student.results') }}" @if ((request()->routeIs('student.results') && ($portalSection ?? null) === 'courses') || request()->routeIs('student.classes.show', 'learning.*')) aria-current="page" @endif>My courses</a>
+                    <a class="nav-link" href="{{ route('student.results', ['view' => 'join']) }}" @if (request()->routeIs('student.results') && ($portalSection ?? null) === 'join') aria-current="page" @endif>Join a course</a>
+                    <a class="nav-link" href="{{ route('student.announcements.index') }}" @if (request()->routeIs('student.announcements.*')) aria-current="page" @endif>Announcements</a>
+                </div>
+                <div class="nav-group">
+                    <p class="nav-group-title">Grades</p>
+                    <a class="nav-link" href="{{ route('student.results', ['view' => 'grades']) }}" @if (request()->routeIs('student.results') && ($portalSection ?? null) === 'grades') aria-current="page" @endif>Recent grades</a>
                     <a class="nav-link" href="{{ route('student.reports') }}" @if (request()->routeIs('student.reports', 'quarters.report', 'semester.report')) aria-current="page" @endif>Published reports</a>
-                    <a class="nav-link" href="{{ route('student.results') }}" @if (request()->routeIs('student.*')) aria-current="page" @endif>My courses</a>
                 </div>
             @endif
         </nav>
@@ -94,7 +108,7 @@
             <span class="workspace-account">{{ $user->email ?? $user->student_number }}</span>
         </header>
 
-        <main class="main">
+        <main class="main" id="main-content" tabindex="-1">
             @include('layouts.messages')
             @yield('content')
         </main>

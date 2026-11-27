@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\{Assessment, Classroom, Grade, Quarter, QuarterGradebook, QuarterPublication, SemesterPublication};
 use App\Support\ClassAccess;
+use App\Support\PublishedResults;
 use Illuminate\Support\Facades\DB;
 
 class QuarterGradebooks
@@ -163,14 +164,17 @@ class QuarterGradebooks
             $roster = null;
             $results = [];
             foreach ($books as $book) {
-                $snapshot = $book->publication->snapshot;
+                // Corrections are append-only overlays; future semester cards must
+                // average the corrected quarter results, never the superseded ones.
+                $snapshot = PublishedResults::quarterSnapshot($book->publication);
                 $ids = array_map('intval', array_keys($snapshot['results'])); sort($ids);
                 if ($roster !== null) abort_unless($roster === $ids, 422, 'Quarter rosters must match for semester averaging.');
                 $roster = $ids;
                 foreach ($snapshot['results'] as $id => $result) {
                     if (!isset($results[$id])) $results[$id] = ['student_id' => (int) $id, 'name' => $result['name'], 'quarters' => [], 'sum' => '0'];
                     $results[$id]['quarters'][] = ['publication_id' => $book->publication->id, 'quarter_name' => $snapshot['quarter_name'],
-                        'grade' => $result['grade'], 'unrounded' => $result['unrounded'], 'categories' => $result['categories']];
+                        'grade' => $result['grade'], 'unrounded' => $result['unrounded'], 'categories' => $result['categories'],
+                        'correction' => $result['correction'] ?? null];
                     $results[$id]['sum'] = bcadd($results[$id]['sum'], $result['unrounded'], 16);
                 }
             }

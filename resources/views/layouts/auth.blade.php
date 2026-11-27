@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23ffd43d'/%3E%3Cpath d='M8 4h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z' fill='%23fffdf8' stroke='%2317140f' stroke-width='1.6'/%3E%3Cpath d='M9 4v16M5 8h4M5 12h4' stroke='%2317140f' stroke-width='1.6'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="{{ asset('portal.css') }}">
 </head>
-<body class="auth-body">
+<body class="auth-body @yield('body-class')">
 <div class="auth-shell">
     <header class="auth-header">
         <a class="brand brand-light" href="{{ route('login') }}">
@@ -23,7 +23,6 @@
                 <small>School-managed accounts</small>
             </span>
         </a>
-        <span class="auth-header-note">Warm, clear, and built for the whole school</span>
     </header>
 
     <main class="auth-main">
@@ -31,10 +30,9 @@
         @yield('content')
     </main>
 
-    <footer class="auth-footer">
-        <span>School Gradebook</span>
-        <span>Students, teachers, and administrators</span>
-    </footer>
+    @yield('aside')
+
 </div>
+@yield('scripts')
 </body>
 </html>

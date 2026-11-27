@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\Enrollment;
+use App\Models\QuarterPublication;
 use App\Models\Section;
 use App\Models\Semester;
+use App\Models\SemesterPublication;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -70,6 +72,21 @@ class ClassroomController extends Controller
             'availableStudents' => User::where('role', 'student')
                 ->whereNotIn('id', $classroom->enrollments->pluck('student_id'))
                 ->orderBy('name')
+                ->get(),
+            'activeEnrollments' => $classroom->enrollments
+                ->where('status', 'active')
+                ->sortBy(fn ($enrollment) => $enrollment->student?->name)
+                ->values(),
+            'destinationClasses' => Classroom::whereKeyNot($classroom->id)
+                ->with('academicSemester')
+                ->orderBy('name')
+                ->get(),
+            'publishedQuarters' => QuarterPublication::whereHas('gradebook', fn ($query) => $query->where('class_id', $classroom->id))
+                ->with(['gradebook.quarter'])
+                ->latest('published_at')
+                ->get(),
+            'publishedSemesters' => SemesterPublication::where('class_id', $classroom->id)
+                ->latest('published_at')
                 ->get(),
             'sections' => Section::orderBy('name')->get(),
             'semesters' => Semester::with('schoolYear')->orderBy('name')->get(),

@@ -78,6 +78,22 @@ button {
     outline-offset: 3px;
 }
 
+.skip-link {
+    position: fixed;
+    z-index: 10;
+    top: .8rem;
+    left: .8rem;
+    padding: .6rem 1rem;
+    color: var(--ink);
+    background: var(--surface);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius-sm);
+}
+
+.skip-link:not(:focus) {
+    clip-path: inset(50%);
+}
+
 h1, h2, h3, h4, p {
     margin-top: 0;
 }
@@ -1170,7 +1186,7 @@ tbody th[scope="row"] {
 
 .auth-shell {
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto 1fr;
     min-height: 100vh;
 }
 
@@ -1184,14 +1200,6 @@ tbody th[scope="row"] {
     color: #fffdf8;
     background: var(--ink);
     border-bottom: 2px solid var(--ink);
-}
-
-.auth-header-note {
-    color: #d9cebd;
-    font-size: .76rem;
-    font-weight: 700;
-    letter-spacing: .05em;
-    text-transform: uppercase;
 }
 
 .auth-main {
@@ -1233,104 +1241,9 @@ tbody th[scope="row"] {
     font-size: .86rem;
 }
 
-.auth-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: .5rem;
-    padding: 1rem clamp(1.1rem, 4vw, 2.4rem);
-    color: var(--muted);
-    border-top: 2px dashed #d9cdb7;
-    font-size: .76rem;
-    font-weight: 700;
-}
-
 .auth-form {
     display: grid;
     gap: .9rem;
-}
-
-.login-roles {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .8rem;
-    margin-top: 1.2rem;
-}
-
-.login-role-card {
-    display: flex;
-    flex-direction: column;
-    gap: .35rem;
-    padding: 1rem;
-    color: var(--ink);
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: 13px;
-    box-shadow: var(--shadow-sm);
-    text-decoration: none;
-    transition: box-shadow .12s ease, transform .12s ease;
-}
-
-.login-role-card:hover {
-    color: var(--ink);
-    background: var(--surface-yellow);
-    box-shadow: var(--shadow-md);
-    transform: translate(-1px, -1px);
-}
-
-.login-role-icon {
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    margin-bottom: .25rem;
-    background: var(--yellow);
-    border: 2px solid var(--ink);
-    border-radius: 10px;
-    box-shadow: 2px 2px 0 var(--ink);
-    font-size: 1rem;
-    font-weight: 800;
-}
-
-.login-role-card:nth-child(2) .login-role-icon {
-    background: var(--accent-wash);
-}
-
-.login-role-card:nth-child(3) .login-role-icon {
-    background: #ffd9e9;
-}
-
-.login-role-card strong {
-    font-size: .95rem;
-    font-weight: 800;
-    letter-spacing: -.02em;
-}
-
-.login-role-card small {
-    font-size: .78rem;
-    line-height: 1.4;
-}
-
-.login-role-card .role-arrow {
-    margin-top: auto;
-    padding-top: .4rem;
-    color: var(--accent-dark);
-    font-weight: 800;
-}
-
-.back-link {
-    display: inline-block;
-    margin-bottom: .9rem;
-    color: var(--muted);
-    font-size: .8rem;
-    font-weight: 800;
-    text-decoration: none;
-}
-
-.back-link:hover {
-    color: var(--ink);
-    text-decoration: underline;
 }
 
 /* ---------- Responsive ---------- */
@@ -1401,10 +1314,6 @@ tbody th[scope="row"] {
     .setup-grid {
         grid-template-columns: minmax(0, 1fr);
     }
-
-    .login-roles {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 @media (max-width: 560px) {
@@ -1436,10 +1345,6 @@ tbody th[scope="row"] {
         grid-column: 1 / -1;
     }
 
-    .auth-header-note {
-        display: none;
-    }
-
     .auth-main {
         box-shadow: 4px 4px 0 var(--ink);
     }
@@ -1450,4 +1355,129 @@ tbody th[scope="row"] {
         scroll-behavior: auto;
         transition: none !important;
     }
+}
+
+/* Login split layout */
+.gradebook-login .auth-shell {
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    background: var(--surface);
+}
+
+.gradebook-login .auth-header {
+    grid-area: 1 / 1;
+    padding: clamp(1.25rem, 4vw, 3rem);
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+}
+
+.gradebook-login .auth-header .brand { color: var(--ink); }
+.gradebook-login .auth-header .brand-text small { display: none; }
+
+.gradebook-login .auth-main {
+    grid-area: 2 / 1;
+    align-self: center;
+    width: min(calc(100% - 3rem), 25rem);
+    margin: 1rem auto clamp(3rem, 10vh, 7rem);
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    animation: login-enter .4s ease-out both;
+}
+
+.gradebook-login .auth-main h1 {
+    font-size: clamp(2.4rem, 5vw, 4.2rem);
+    line-height: 1.05;
+    letter-spacing: -.055em;
+    margin: 0 0 1.8rem;
+}
+
+.gradebook-login input { min-height: 3rem; }
+.gradebook-login .auth-form > .button {
+    width: 100%;
+    min-height: 3rem;
+    background: var(--yellow);
+    color: var(--ink);
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+}
+
+.gradebook-login .auth-form > .button:hover { background: var(--yellow-soft); }
+.gradebook-login .auth-form > .button:active { transform: translate(2px, 2px); box-shadow: none; }
+
+.login-password { position: relative; }
+.login-password input { width: 100%; padding-inline-end: 3.25rem; }
+.login-password-toggle {
+    position: absolute;
+    inset: 3px 4px 3px auto;
+    width: 2.6rem;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink);
+}
+.login-password-toggle:hover { background: var(--surface-warm); }
+
+.login-art {
+    grid-area: 1 / 2 / span 2;
+    display: grid;
+    place-items: center;
+    background: var(--yellow);
+    border-inline-start: 2px solid var(--ink);
+    background-image: radial-gradient(#17140f26 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+.login-illustration {
+    width: min(78%, 29rem);
+    animation: login-enter .55s ease-out both;
+}
+.login-art-tabs { display: flex; gap: .6rem; margin-inline-start: 1.2rem; }
+.login-art-tabs span {
+    width: 25%;
+    height: 1.9rem;
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    border-radius: .65rem .65rem 0 0;
+    background: var(--accent);
+}
+.login-art-tabs span + span { background: var(--surface-warm); }
+.login-art-sheet {
+    border: 2px solid var(--ink);
+    border-radius: .9rem;
+    background: var(--surface);
+    box-shadow: 7px 7px 0 var(--ink);
+    overflow: hidden;
+}
+.login-art-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: clamp(3rem, 6vw, 5rem);
+    padding: 0 8%;
+    animation: login-enter .38s ease-out .15s both;
+}
+.login-art-row + .login-art-row { border-top: 2px solid var(--ink); }
+.login-art-row:nth-child(2) { animation-delay: .24s; }
+.login-art-row:nth-child(3) { animation-delay: .33s; }
+.login-art-row span { width: 52%; height: 3px; border-radius: 4px; background: var(--ink); }
+.login-art-row i { width: 21%; height: .85rem; border-radius: 1rem; background: #ffc2df; }
+
+@keyframes login-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 700px) {
+    .gradebook-login .auth-shell { grid-template: auto 1fr / minmax(0, 1fr); }
+    .gradebook-login .auth-main { margin-block: 2rem 3rem; }
+    .login-art { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gradebook-login .auth-main, .login-illustration, .login-art-row { animation: none; }
+}
+
+.announcement-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }

@@ -11,30 +11,31 @@ use Tests\TestCase;
 class EnrollmentTest extends TestCase
 {
     #[\PHPUnit\Framework\Attributes\Test]
-    public function registration_creates_student_even_if_teacher_role_is_submitted(): void
+    public function students_cannot_create_their_own_accounts(): void
     {
-        $this->post(route('register.post'), [
+        $this->get('/register')->assertRedirect(route('login'));
+        $this->get(route('login'))->assertDontSee('Create a student account');
+        $this->post('/register', [
             'name' => 'New User', 'email' => 'new@example.test', 'password' => 'password123',
-            'password_confirmation' => 'password123', 'role' => 'teacher',
-        ])->assertRedirect(route('student.results'));
+            'password_confirmation' => 'password123',
+        ])->assertMethodNotAllowed();
 
-        $this->assertDatabaseHas('users', ['email' => 'new@example.test', 'role' => 'student']);
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.test']);
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
-    public function legacy_admin_account_cannot_sign_in_to_the_portal(): void
+    public function legacy_email_submission_still_recognizes_the_account_role(): void
     {
-        User::factory()->admin()->create(['email' => 'legacy-admin@example.test']);
+        $admin = User::factory()->admin()->create(['email' => 'legacy-admin@example.test']);
 
         $this->from(route('login'))
             ->post(route('login.post'), ['email' => 'legacy-admin@example.test', 'password' => 'password'])
-            ->assertRedirect(route('login'))
-            ->assertSessionHas('error');
-        $this->assertGuest();
+            ->assertRedirect('/');
+        $this->assertAuthenticatedAs($admin);
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
-    public function invite_registration_enrolls_student_and_consumes_invite(): void
+    public function class_invites_require_a_school_provisioned_student(): void
     {
         $teacher = User::factory()->teacher()->create();
         $classroom = Classroom::factory()->create(['teacher_id' => $teacher->id]);
@@ -44,19 +45,22 @@ class EnrollmentTest extends TestCase
             'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(),
         ]);
 
-        $this->post(route('register.post'), [
-            'name' => 'Invited Student', 'email' => 'invited@example.test', 'password' => 'password123',
-            'password_confirmation' => 'password123', 'invite_token' => $token,
-        ])->assertRedirect(route('student.results'));
+        $url = route('student.invites.show', $token);
+        $this->get('/register?invite='.$token)->assertRedirect($url);
+        $this->get($url)->assertRedirect(route('login'));
+        $this->assertNull($invite->fresh()->accepted_at);
 
-        $student = User::where('email', 'invited@example.test')->firstOrFail();
-        $this->assertSame('student', $student->role);
+        $student = $this->signInAsStudent();
+        $this->get($url)->assertRedirect(route('student.results', ['view' => 'join', 'invite' => $token]));
+        $this->post(route('student.classes.join'), ['invite_token' => $url])
+            ->assertRedirect(route('student.classes.show', $classroom));
+
         $this->assertDatabaseHas('enrollments', ['class_id' => $classroom->id, 'student_id' => $student->id, 'status' => 'active']);
         $this->assertNotNull($invite->fresh()->accepted_at);
     }
 
     #[\PHPUnit\Framework\Attributes\Test]
-    public function expired_or_revoked_invite_cannot_register_or_join(): void
+    public function revoked_invite_cannot_be_used_to_join(): void
     {
         $teacher = User::factory()->teacher()->create();
         $classroom = Classroom::factory()->create(['teacher_id' => $teacher->id]);
@@ -65,12 +69,6 @@ class EnrollmentTest extends TestCase
             'class_id' => $classroom->id, 'teacher_id' => $teacher->id,
             'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(), 'revoked_at' => now(),
         ]);
-
-        $this->post(route('register.post'), [
-            'name' => 'Blocked Student', 'email' => 'blocked@example.test', 'password' => 'password123',
-            'password_confirmation' => 'password123', 'invite_token' => $token,
-        ])->assertStatus(422);
-        $this->assertDatabaseMissing('users', ['email' => 'blocked@example.test']);
 
         $this->signInAsStudent();
         $this->post(route('student.classes.join'), ['invite_token' => $token])->assertStatus(422);

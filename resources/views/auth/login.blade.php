@@ -1,36 +1,47 @@
 @extends('layouts.auth')
 
-@section('title', 'Choose your sign-in')
+@section('title', 'Sign in')
+@section('body-class', 'gradebook-login')
 
 @section('content')
-    <p class="auth-kicker">Welcome back</p>
-    <h1>Choose your portal</h1>
-    <p class="muted">Every account is school-managed. Pick the sign-in page that matches your role.</p>
+    <h1>Sign in</h1>
 
-    <div class="login-roles">
-        <a class="login-role-card" href="{{ route('login.student') }}">
-            <span class="login-role-icon" aria-hidden="true">S</span>
-            <strong>Student</strong>
-            <small>Use your school-issued student number and password.</small>
-            <span class="role-arrow">Student sign-in →</span>
-        </a>
+    <form method="POST" action="{{ route('login.post') }}" class="auth-form">
+        @csrf
+        <div class="field">
+            <label for="identifier">Email</label>
+            <input id="identifier" type="email" name="identifier" value="{{ old('identifier') }}"
+                   autocomplete="username" required>
+        </div>
 
-        <a class="login-role-card" href="{{ route('login.teacher') }}">
-            <span class="login-role-icon" aria-hidden="true">T</span>
-            <strong>Teacher</strong>
-            <small>Use the email address on your school account.</small>
-            <span class="role-arrow">Teacher sign-in →</span>
-        </a>
+        <div class="field">
+            <label for="password">Password</label>
+            <div class="login-password">
+                <input id="password" type="password" name="password" autocomplete="current-password" required>
+                <button class="login-password-toggle" type="button" aria-label="Show password" aria-controls="password" hidden>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                </button>
+            </div>
+        </div>
 
-        <a class="login-role-card" href="{{ route('login.admin') }}">
-            <span class="login-role-icon" aria-hidden="true">A</span>
-            <strong>Administrator</strong>
-            <small>Manage terms, sections, accounts, and class assignments.</small>
-            <span class="role-arrow">Admin sign-in →</span>
-        </a>
-    </div>
+        <button class="button" type="submit">Sign in</button>
+    </form>
 
-    <p class="auth-note">
-        New student with a course invite? <a href="{{ route('register') }}">Create a student account</a>.
-    </p>
+@endsection
+
+@section('aside')
+    <aside class="login-art" aria-hidden="true">
+        <div class="login-illustration">
+            <div class="login-art-tabs"><span></span><span></span></div>
+            <div class="login-art-sheet">
+                @foreach (range(1, 3) as $row)
+                    <div class="login-art-row"><span></span><i></i></div>
+                @endforeach
+            </div>
+        </div>
+    </aside>
+@endsection
+
+@section('scripts')
+    <script src="{{ asset('gradebook-login.js') }}" defer></script>
 @endsection

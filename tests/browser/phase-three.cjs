@@ -17,10 +17,10 @@ fs.mkdirSync(output, { recursive: true });
     page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
     const shot = name => page.screenshot({ path: path.join(output, name + '.png'), fullPage: true });
     async function login(role, identifier) {
-        await page.goto(`${base}/login/${role}`);
-        await page.locator(role === 'student' ? '#student-number' : '#email').fill(identifier);
+        await page.goto(`${base}/login`);
+        await page.locator('#identifier').fill(identifier);
         await page.locator('#password').fill('password');
-        await page.getByRole('button', { name: role === 'admin' ? 'Sign in as administrator' : `Sign in as ${role}`, exact: true }).click();
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await page.waitForURL(role === 'admin' ? '**/admin/dashboard' : role === 'student' ? '**/results' : '**/dashboard');
     }
     async function logout() {
@@ -90,7 +90,7 @@ fs.mkdirSync(output, { recursive: true });
         console.log('PASS Q2 published; teacher publishes semester card averaging both quarter snapshots');
         await logout();
 
-        await login('student', 'S-1001');
+        await login('student', 'student1@test.com');
         await page.getByRole('link', { name: 'Published reports', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'My published reports', exact: true })).toBeVisible();
         await shot('04-student-report-list');

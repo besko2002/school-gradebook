@@ -64,20 +64,23 @@ class LearningController extends Controller
     private function saveLesson(Request $request, Classroom $classroom, Lesson $lesson, array $data): void
     {
         $newPath = null;
-        $oldPath = $lesson->attachment_path;
         try {
             if ($request->hasFile('attachment')) {
                 $newPath = $request->file('attachment')->store('lessons', 'materials');
             }
-            DB::transaction(function () use ($request, $classroom, $lesson, $data, $newPath) {
+            $oldPath = DB::transaction(function () use ($request, $classroom, $lesson, $data, $newPath) {
                 $lockedClass = Classroom::whereKey($classroom->id)->lockForUpdate()->firstOrFail();
                 ClassAccess::teacher($request->user(), $lockedClass);
+                $lesson = $lesson->exists ? $lesson->refresh() : $lesson;
+                $oldPath = $lesson->attachment_path;
                 $lesson->fill(['title' => $data['title'], 'body' => $data['body']]);
                 if ($newPath) {
                     $lesson->attachment_path = $newPath;
                     $lesson->attachment_name = basename($request->file('attachment')->getClientOriginalName());
                 }
                 $lesson->save();
+
+                return $oldPath;
             });
         } catch (\Throwable $error) {
             if ($newPath) Storage::disk('materials')->delete($newPath);

@@ -1,0 +1,11 @@
+services:
+  app:
+    build:
+      dockerfile: Dockerfile.production
+    image: school-gradebook:production
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${GRADEBOOK_PUBLIC_URL:?set the public HTTPS URL}
+      GRADEBOOK_TRUSTED_PROXY: ${GRADEBOOK_TRUSTED_PROXY:?set the exact TLS proxy peer IP as seen by the app}
+      SESSION_SECURE_COOKIE: "true"

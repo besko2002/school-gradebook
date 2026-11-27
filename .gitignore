@@ -40,3 +40,6 @@ Homestead.yaml
 # Runtime storage is kept by the nested .gitignore files.
 /storage/*.key
 /storage/pail/
+
+# Local browser test dependency
+/.browser-tests/

@@ -9,7 +9,10 @@
             <h1>Students</h1>
             <p>Provision student accounts with a school-issued student number and a one-time activation link.</p>
         </div>
-        <a class="button secondary" href="{{ route('admin.classes.index') }}">Class setup</a>
+        <div class="actions">
+            <a class="button" href="{{ route('admin.roster-import.index') }}">Import roster CSV</a>
+            <a class="button secondary" href="{{ route('admin.classes.index') }}">Class setup</a>
+        </div>
     </header>
 
     <section class="section panel" aria-labelledby="add-student">

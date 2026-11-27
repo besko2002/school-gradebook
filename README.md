@@ -19,9 +19,16 @@ The shared UI follows HR Management's warm-paper, bold-outline Wink theme.
 - Assigned teachers can explicitly preview and import released quiz scores into
   one linked draft-quarter assessment. Nothing imports automatically.
 
+
+Install the browser test dependency from the repository root before running any browser checks:
+
+```sh
+npm install --prefix .browser-tests --no-save --no-package-lock @playwright/test@1.65.1
+```
+
 ## Run locally with Docker
 
-From `school-gradebook/`, start Docker and choose a project name for the demo.
+From the repository root, start Docker and choose a project name for the demo.
 Create the environment file once so the database password and application key
 stay the same across restarts.
 
@@ -36,11 +43,15 @@ docker compose --env-file .env.docker -p gradebook-demo exec -T app \
   php artisan migrate --seed --force
 ```
 
-Open `http://127.0.0.1:8086/login`. The demo teacher is `teacher@test.com` and
-the demo student is `S-1001`. Both use the password `password`. The seed command
+Open `http://127.0.0.1:8086/login`. Use the same form with an email address. The demo teacher is `teacher@test.com` and
+the demo student is `student1@test.com`. Both use the password `password`. The seed command
 is for a local demo database. PostgreSQL and uploaded files persist in separate
 Docker volumes. To stop the demo and keep its data, run
 `docker compose --env-file .env.docker -p gradebook-demo down`.
+
+The school gradebook GitHub Actions workflow builds this Docker image, runs the
+feature suite against an isolated PostgreSQL database, and compiles the Blade
+templates on gradebook pull requests and updates to `main`.
 
 ## Explicit released-quiz score transfer
 
@@ -136,7 +147,7 @@ APP_ENV=local DB_DATABASE=gradebook_quiz_transfer_verify \
   php artisan serve --host=127.0.0.1 --port=8066
 # Another terminal, from school-gradebook (system Chrome required):
 GRADEBOOK_URL=http://127.0.0.1:8066 \
-  NODE_PATH=../hr-management-system/frontend/node_modules \
+  NODE_PATH=.browser-tests/node_modules \
   node tests/browser/quiz-transfer.cjs
 ```
 
@@ -189,7 +200,7 @@ Homebrew's PHP/PostgreSQL executables are under `/opt/homebrew/bin` (versioned
 installations may instead need `/opt/homebrew/opt/php@8.4/bin` and
 `/opt/homebrew/opt/postgresql@16/bin` in PATH). No Docker or frontend build is needed.
 
-From `school-gradebook`, use an existing configured `.env` without changing its
+From the repository root, use an existing configured `.env` without changing its
 development DB settings. For a new checkout, follow **Run locally** below first:
 install Composer dependencies, create `.env`, set its DB credentials and generate
 an application key only if it is empty. PostgreSQL must be running. The commands
@@ -229,17 +240,15 @@ APP_ENV=local DB_DATABASE=gradebook_release_verify \
   php artisan serve --host=127.0.0.1 --port=8056
 ```
 
-In a second terminal, also from `school-gradebook`:
+In a second terminal, also from the repository root:
 
 ```sh
 GRADEBOOK_URL=http://127.0.0.1:8056 \
-  NODE_PATH=../hr-management-system/frontend/node_modules \
+  NODE_PATH=.browser-tests/node_modules \
   node tests/browser/release.cjs
 ```
 
-This machine uses the HR project's existing Playwright installation. Alternatively
-install `@playwright/test` in a separate test-tool directory and point `NODE_PATH`
-to its `node_modules`; the script uses installed Google Chrome (`channel: 'chrome'`).
+The script uses installed Google Chrome (`channel: 'chrome'`).
 The single run uses four independent cookie jars for admin, teacher, student and
 guardian, all talking to **the same `gradebook_release_verify` database**. Use a
 fresh seeded isolated database for a rerun: fixed demo identifiers intentionally
@@ -251,11 +260,11 @@ Do not rerun Pest after the walkthrough if you want to keep its demo records.
 The preview is **http://127.0.0.1:8056/login**. Before the walkthrough, only seeded
 accounts exist. After it passes:
 
-| Portal | Identifier | Password / access |
+| Account | Identifier | Password / access |
 | --- | --- | --- |
-| `/login/admin` | `admin@test.com` | `password` (seeded bootstrap admin) |
-| `/login/teacher` | `release.teacher@example.test` | `ReleasePass123!` (provisioned and activated by walkthrough) |
-| `/login/student` | `R-1001` | `ReleasePass123!` (Release Student; email is not the student sign-in ID) |
+| Admin | `admin@test.com` | `password` (seeded bootstrap admin) |
+| Teacher | `release.teacher@example.test` | `ReleasePass123!` (provisioned and activated by walkthrough) |
+| Student | `R-1001` | `ReleasePass123!` (Release Student) |
 | Guardian | `release.guardian@example.test` | No password. Admin → Guardians → Release Guardian → Issue / renew access link. |
 
 The guardian's original link is consumed and its session is deliberately **revoked
@@ -341,18 +350,17 @@ php artisan serve --host=127.0.0.1 --port=8017
 Open [the portal](http://127.0.0.1:8017/login). Set `APP_URL` to your local URL
 so activation links and invites point to the right address.
 
-| Portal | Seeded identifier | Password |
+| Account | Seeded identifier | Password |
 | --- | --- | --- |
-| `/login/admin` | `admin@test.com` | `password` |
-| `/login/teacher` | `teacher@test.com` | `password` |
-| `/login/student` | `S-1001` (also S-1002/S-1003) | `password` |
+| Admin | `admin@test.com` | `password` |
+| Teacher | `teacher@test.com` | `password` |
+| Student | `S-1001` (also S-1002/S-1003) | `password` |
 
 Demo credentials are for local use only. Bootstrap a real administrator with
 `php artisan admin:create "Admin Name" admin@example.com` (interactive password).
 Admins create inactive teacher/student accounts in People and copy the activation
 link for delivery. Tokens are hashed, expire in 48 hours, and work once. No email
-delivery is claimed. Legacy registration, invites, and teacher-created term-label
-courses remain available for compatibility.
+delivery is claimed. Class invites let existing students join a course after signing in.
 
 ## Semester migration and legacy records
 
@@ -475,7 +483,7 @@ database**, migrate/seed it, and start a separate app instance. The script creat
 `P2-BIO`, assigns the demo teacher/student, publishes a lesson and two-question quiz,
 completes/submits, confirms the score is hidden, releases it, and verifies 2/2.
 It also checks the private download and mobile overflow. It requires installed
-Google Chrome and `@playwright/test` (the sibling HR project supplies it locally).
+Google Chrome and the browser test dependency from the setup below.
 
 ```sh
 export PATH="/opt/homebrew/bin:$PATH"
@@ -485,7 +493,7 @@ DB_DATABASE=gradebook_phase2_verify APP_URL=http://127.0.0.1:8026 \
   php artisan serve --host=127.0.0.1 --port=8026
 # In another terminal:
 GRADEBOOK_URL=http://127.0.0.1:8026 \
-  NODE_PATH=../hr-management-system/frontend/node_modules \
+  NODE_PATH=.browser-tests/node_modules \
   node tests/browser/phase-two.cjs
 ```
 
@@ -535,7 +543,7 @@ CACHE_PREFIX=phase3_verify_isolated DB_DATABASE=gradebook_phase3_verify \
   php artisan serve --host=127.0.0.1 --port=8036
 # Another terminal, with system Chrome and the HR project's Playwright installed:
 GRADEBOOK_URL=http://127.0.0.1:8036 \
-  NODE_PATH=../hr-management-system/frontend/node_modules \
+  NODE_PATH=.browser-tests/node_modules \
   node tests/browser/phase-three.cjs
 
 # Upgrade a COPY, never the original Phase 2 DB:
@@ -647,9 +655,9 @@ composer validate --no-check-publish
 CACHE_PREFIX=phase4_verify_isolated DB_DATABASE=gradebook_phase4_verify \
   APP_URL=http://127.0.0.1:8046 \
   php artisan serve --host=127.0.0.1 --port=8046
-# Another terminal (Chrome and HR project's @playwright/test required):
+# Another terminal (Chrome and @playwright/test required):
 GRADEBOOK_URL=http://127.0.0.1:8046 \
-  NODE_PATH=../hr-management-system/frontend/node_modules \
+  NODE_PATH=.browser-tests/node_modules \
   node tests/browser/phase-four.cjs
 ```
 
@@ -664,3 +672,160 @@ on the same direct report URL and portal home. No unexpected console/page/HTTP
 errors; those revocation 403s are expected. Screenshots:
 `storage/app/verification/phase-four/`. No blockers found. Quiz-score transfer is
 still outside this milestone.
+
+## Phase 4 roster workflow verification
+
+**113 Pest tests / 1033 assertions passed** (including all prior baselines). New
+test suites:
+- `tests/Feature/RosterImportTest.php`: **9 tests / 82 assertions**
+- `tests/Feature/EnrollmentWorkflowTest.php`: **5 tests / 67 assertions**
+- `tests/Feature/PublishedGradeCorrectionTest.php`: **6 tests / 94 assertions**
+
+Fresh install/browser DB: `gradebook_workflow_verify`. A separate upgraded copy of
+the release database retains matching before/after fingerprints for accounts,
+classes, enrollments, assessments, grades, and publication records. The original
+development and release demo databases were not migrated or reset.
+
+Exact verification commands (native PHP 8.4 / PostgreSQL 16; create new isolated DB
+names if occupied):
+
+```sh
+export PATH="/opt/homebrew/bin:$PATH"
+php vendor/bin/pest --colors=never
+find app routes database config tests -name '*.php' -print0 | xargs -0 -n1 php -l
+php artisan route:list
+php artisan view:cache
+php artisan view:clear
+
+createdb -O gradebook gradebook_workflow_verify
+DB_DATABASE=gradebook_workflow_verify php artisan migrate --seed --force
+APP_ENV=local DB_DATABASE=gradebook_workflow_verify \
+  APP_URL=http://127.0.0.1:8067 CACHE_STORE=file \
+  CACHE_PREFIX=workflow_verify SESSION_DRIVER=file \
+  php artisan serve --host=127.0.0.1 --port=8067
+# Another terminal, from school-gradebook (system Chrome required):
+GRADEBOOK_URL=http://127.0.0.1:8067 \
+  NODE_PATH=.browser-tests/node_modules \
+  node tests/browser/roster-workflows.cjs
+```
+
+The Pest command uses the dedicated `gradebook_test` DB from `phpunit.xml`.
+`APP_KEY` and database credentials come from the local, git-ignored `.env.testing`
+file or the environment, not from committed test configuration. Chrome uses
+separate admin/teacher/student/guardian cookie contexts; all four talk to the
+same `gradebook_workflow_verify` database.
+
+Upgrade preservation commands (COPY only; supply local PostgreSQL credentials via
+`PGPASSWORD` or `.pgpass`, never commit them):
+
+```sh
+createdb -O gradebook gradebook_workflow_upgrade
+pg_dump --no-owner --no-privileges gradebook_workflow_verify | \
+  psql -h 127.0.0.1 -U gradebook \
+  -d gradebook_workflow_upgrade -q -v ON_ERROR_STOP=1
+psql -d gradebook_workflow_upgrade -At -f tests/roster-workflow-fingerprints.sql > before.txt
+DB_DATABASE=gradebook_workflow_upgrade php artisan migrate --force
+psql -d gradebook_workflow_upgrade -At -f tests/roster-workflow-fingerprints.sql > after.txt
+diff -u before.txt after.txt
+```
+
+Fingerprint comparison excludes only the newly added import staging columns; all
+old values and publication records must match. Actual logs are in the approved
+OpenCode temporary directory. **No blockers found.**
+
+Mobile and keyboard accessibility verified: 390px viewport passes with no horizontal
+overflow; Tab/Enter skip-link navigates the admin page; correction and roster pages
+are usable with keyboard only.
+
+Evidence: **11 screenshots** and `result.json` in
+`storage/app/verification/roster-workflows/`. The JSON records pass/fail, Chrome
+version, steps and expected denials, without activation/access tokens. CLI logs and
+before/after development checks are in the approved OpenCode temporary directory.
+**No acceptance blockers found.**
+
+Demo sign-in details (isolated DB run):
+
+| Account | Identifier | Password / access |
+| --- | --- | --- |
+| Admin | `admin@test.com` | `password` |
+| Teacher | `teacher@test.com` | `password` |
+| Student | `S-1001`, `S-1002`, `S-1003` | `password` |
+| Guardian | Admin → Guardians → Create → Issue / renew access link | One-time link from admin response |
+
+The guardian's one-time link is consumed and its session is deliberately revoked at the
+end of acceptance. Renew it in the admin portal to try the guardian demo; do not
+expect the old URL to work. All these credentials and fixture data are **local demos
+only**, never production.
+
+### Browser walkthrough results
+
+- **Keyboard**: first Tab reaches the skip link and Enter moves focus to main content
+- **Roster import**: dry-run preview shows two valid rows and writes nothing; confirmation provisions the new account and shows its one-time activation link once
+- **Publish**: teacher publishes a scored quarter and its semester card
+- **Correction**: admin corrects a published score by keyboard; revision history shows the delta and reason; published semester card reflects the corrected quarter in the same transaction
+- **Student/Guardian**: student and linked guardian see the corrected quarter and semester result without the staff-only reason
+- **Transfer**: transfer preview is read-only; confirmation moves only current membership, history stays; student's published result survives transfer and term rollover
+- **Rollover**: rollover preview lists active students; confirmation completes source rows without copying grades; destination class has active enrolments and no copied published results
+
+### Workflow / status matrix
+
+| Feature | State | Notes |
+|---------|-------|-------|
+| Roster import (CSV → dry-run → confirm → activate) | ✅ complete | 2000-row / 2 MB limits; parse errors persisted; all-or-nothing confirmation; admin-scoped; batch-level staging |
+| Transfer (current → new class) | ✅ complete | Preview first; source enrollment retained; published history preserved |
+| Term rollover (active → completed) | ✅ complete | Source status becomes `completed`; published grades stay on source |
+| Published grade corrections | ✅ complete | Append-only revisions; original snapshots untouched; reasons staff-only; semester card updated in same transaction |
+| Student/guardian visibility of corrections | ✅ complete | Corrected date/revision shown; reason hidden from students/guardians |
+| Mobile (390px) layout | ✅ complete | No horizontal overflow on roster, class, correction pages |
+| Keyboard navigation (skip link) | ✅ complete | Tab→skip link→Enter→main content |
+| Published reports (admin visibility) | ✅ complete | Admin can view quarter/semester reports; teachers must be currently assigned; students/guardians scoped |
+
+### Backup / restore commands
+
+- **Backup workflow copy**: `pg_dump --no-owner --no-privileges gradebook_workflow_verify > backup.sql`
+- **Restore from backup**: `psql -h 127.0.0.1 -U gradebook -d gradebook_workflow_verify -f backup.sql`
+- **Never** run `migrate:fresh` / `db:seed` against a non-verification database.
+- Always use a new isolated DB name (e.g. `gradebook_workflow_verify_2`, etc.).
+
+### Open decisions / known limitations
+
+- Correction `reason` is stored in the database but not shown to students/guardians; only corrected date/revision note is visible. Open policy: should reasons ever be visible? No decision changed.
+- `enrollment_status` blank = no change for existing; default `active` only for new. Edge case: reimporting a file that previously had blank status rows—behavior depends on whether the enrollment already exists with active status.
+- No external integrations (OneRoster, certifications, third-party SIS). All data lives in the `gradebook` PostgreSQL schema.
+
+### Production container behind HTTPS
+
+Use a separate deployment environment and a protected Compose env file. Set
+`APP_KEY` (retain the existing key on upgrades), `DB_PASSWORD`,
+`GRADEBOOK_PUBLIC_URL` (the external HTTPS URL), and
+`GRADEBOOK_TRUSTED_PROXY` (the exact IP Apache sees as its reverse-proxy peer).
+The host reverse proxy must overwrite the forwarded protocol and preserve the
+public Host header. Publish only the reverse proxy. The app port binds to
+loopback and PostgreSQL has no host port.
+
+```sh
+docker compose --env-file .env.production -f docker-compose.yml \
+  -f docker-compose.production.yml up -d --build --wait
+docker compose --env-file .env.production -f docker-compose.yml \
+  -f docker-compose.production.yml exec -T --user www-data app php artisan migrate --force
+```
+
+The override uses Apache with the Laravel public directory as its document root.
+Provision the initial admin with `php artisan admin:create`. Back up both the
+PostgreSQL and application storage volumes and test a restore on a separate
+instance. Check sign-in over HTTPS, secure cookies, and a protected lesson
+download before opening access to the school.
+
+### Render Free portfolio setup
+
+In the Render Docker web service, leave the root directory blank and use `Dockerfile.production`, set `PORT=8000`,
+set the health check to `/up`, and use `sh docker/render-start.sh` as the Docker
+command. Supply a private `APP_KEY` and the Render Postgres internal URL as
+`DB_URL`. The startup script runs migrations against that database.
+
+To create the first admin without shell access, set `GRADEBOOK_ADMIN_EMAIL` and
+a private `GRADEBOOK_ADMIN_PASSWORD` (16 to 72 bytes) in Render before the first
+deploy. Sign in and remove both bootstrap variables after confirming the account
+works. Repeated starts preserve an existing admin's credentials. Use only
+synthetic data on the Free instance because its local files are ephemeral and its
+database expires after 30 days.

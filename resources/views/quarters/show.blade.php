@@ -2,8 +2,8 @@
 @section('title', $book->quarter->name.' · Gradebook')
 @section('content')
 @php($published = $book->publication !== null)
-<header class="hero with-action"><div><a class="back" href="{{ route('quarters.index', $book->classroom) }}">← Quarter gradebooks</a><h1>{{ $book->classroom->name }} · {{ $book->quarter->name }}</h1><p>{{ $published ? 'Published snapshot — read only' : 'Draft — students cannot see these scores' }}</p></div>
-@if ($published)<a class="button" href="{{ route('quarters.report', $book->publication) }}">Published breakdown</a>@endif</header>
+<header class="hero with-action"><div><a class="back" href="{{ route('quarters.index', $book->classroom) }}">← Quarter gradebooks</a><h1>{{ $book->classroom->name }} · {{ $book->quarter->name }}</h1><p>{{ $published ? 'Published snapshot — read only. Original results stay immutable; corrections append revisions.' : 'Draft — students cannot see these scores' }}</p></div>
+<div class="actions">@if ($published)<a class="button secondary" href="{{ route('publication.corrections.show', $book->publication) }}">Correct a result</a><a class="button" href="{{ route('quarters.report', $book->publication) }}">Published breakdown</a>@endif</div></header>
 @unless ($published)
 <section class="panel section"><h2>Category weights</h2><p class="muted">Whole-number percentages must total 100. A positive-weight category needs at least one assessment. Empty zero-weight categories contribute zero. All recorded assessment scores are required, even in a zero-weight category.</p>
 <form class="form" method="POST" action="{{ route('quarters.weights', $book) }}">@csrf<div class="form-grid">@foreach (\App\Models\Assessment::CATEGORIES as $key => $label)

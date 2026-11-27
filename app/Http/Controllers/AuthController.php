@@ -9,109 +9,34 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    /**
-     * Sign-in landing page: choose the student, teacher, or admin portal.
-     */
-    public function showLoginChooser()
+    public function showLogin()
     {
-        if (auth()->check()) {
-            return redirect('/');
-        }
-
-        return view('auth.login');
+        return auth()->check() ? redirect('/') : view('auth.login');
     }
 
-    public function showStudentLogin()
+    public function login(Request $request)
     {
-        if (auth()->check()) {
-            return redirect('/');
-        }
-
-        return view('auth.login-student');
-    }
-
-    public function showTeacherLogin()
-    {
-        if (auth()->check()) {
-            return redirect('/');
-        }
-
-        return view('auth.login-teacher');
-    }
-
-    public function showAdminLogin()
-    {
-        if (auth()->check()) {
-            return redirect('/');
-        }
-
-        return view('auth.login-admin');
-    }
-
-    /**
-     * Student sign-in uses the school-issued student number.
-     */
-    public function loginStudent(Request $request)
-    {
-        $request->validate([
-            'student_number' => 'required|string|max:255',
+        $request->mergeIfMissing([
+            'identifier' => $request->input('email'),
+        ]);
+        $data = $request->validate([
+            'identifier' => 'required|email|max:255',
             'password' => 'required|string',
         ]);
 
-        $user = User::query()
-            ->where('student_number', $request->student_number)
-            ->where('role', 'student')
-            ->first();
+        $identifier = $data['identifier'];
+        $accounts = User::query()
+            ->whereIn('role', ['student', 'teacher', 'admin'])
+            ->where('email', $identifier)
+            ->get()
+            ->filter(fn (User $user) => $user->is_active && password_verify($data['password'], $user->password_hash));
 
-        if (!$user || !$user->is_active || !Hash::check($request->password, $user->password_hash)) {
-            return back()->withInput()->with('error', 'Invalid student number or password.');
+        if ($accounts->count() !== 1) {
+            return redirect()->route('login')->withInput(['identifier' => $identifier])
+                ->with('error', 'Invalid email or password.');
         }
 
-        return $this->completeSignIn($request, $user);
-    }
-
-    /**
-     * Teacher sign-in uses email.
-     */
-    public function loginTeacher(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email|max:255',
-            'password' => 'required|string',
-        ]);
-
-        $user = User::query()
-            ->where('email', $request->email)
-            ->where('role', 'teacher')
-            ->first();
-
-        if (!$user || !$user->is_active || !Hash::check($request->password, $user->password_hash)) {
-            return back()->withInput()->with('error', 'Invalid email or password.');
-        }
-
-        return $this->completeSignIn($request, $user);
-    }
-
-    /**
-     * Administrator sign-in uses email.
-     */
-    public function loginAdmin(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email|max:255',
-            'password' => 'required|string',
-        ]);
-
-        $user = User::query()
-            ->where('email', $request->email)
-            ->where('role', 'admin')
-            ->first();
-
-        if (!$user || !$user->is_active || !Hash::check($request->password, $user->password_hash)) {
-            return back()->withInput()->with('error', 'Invalid email or password.');
-        }
-
-        return $this->completeSignIn($request, $user);
+        return $this->completeSignIn($request, $accounts->sole());
     }
 
     /**
