@@ -26,6 +26,10 @@ Install the browser test dependency from the repository root before running any 
 npm install --prefix .browser-tests --no-save --no-package-lock @playwright/test@1.65.1
 ```
 
+| Teacher dashboard | Course gradebook | Student view |
+|---|---|---|
+| ![Teacher dashboard](docs/screenshots/teacher-dashboard.png) | ![Course gradebook](docs/screenshots/class-gradebook.png) | ![Student view](docs/screenshots/student-dashboard.png) |
+
 ## Run locally with Docker
 
 From the repository root, start Docker and choose a project name for the demo.
