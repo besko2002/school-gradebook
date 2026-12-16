@@ -165,7 +165,7 @@ complete the classmate score → publish → student sees own **50.00%** grade a
 breakdown. Mobile fits; no console/page/HTTP errors. Evidence:
 `storage/app/verification/quiz-transfer/` (five screenshots and `result.json`).
 Demo: `http://127.0.0.1:8066/login`, teacher `teacher@test.com` / `password`, student
-`S-1001` / `password`. The quarter is published at the end, so reimport is blocked
+`student1@test.com` (student number `S-1001`) / `password`. The quarter is published at the end, so reimport is blocked
 as intended. Use another fresh seeded isolated database for a repeat walkthrough.
 
 Upgrade preservation commands (COPY only; supply local PostgreSQL credentials via
@@ -268,14 +268,14 @@ accounts exist. After it passes:
 | --- | --- | --- |
 | Admin | `admin@test.com` | `password` (seeded bootstrap admin) |
 | Teacher | `release.teacher@example.test` | `ReleasePass123!` (provisioned and activated by walkthrough) |
-| Student | `R-1001` | `ReleasePass123!` (Release Student) |
+| Student | `release.student@example.test` (student number `R-1001`) | `ReleasePass123!` (Release Student; sign-in uses email) |
 | Guardian | `release.guardian@example.test` | No password. Admin → Guardians → Release Guardian → Issue / renew access link. |
 
 The guardian's original link is consumed and its session is deliberately **revoked
 at the end** of acceptance. Renew it in the admin portal to try the guardian demo;
 do not expect the old URL to work. `RELEASE-101` / **Release Science** belongs to
 **Release Semester**, with Q1/Q2 and the newly provisioned teacher/student.
-The seeded `teacher@test.com` and students `S-1001`–`S-1003` still use `password`.
+The seeded `teacher@test.com` and students `student1@test.com`–`student3@test.com` (`S-1001`–`S-1003`) still use `password`.
 All these credentials and fixture data are **local demos only**, never production.
 
 ### Combined verification results
@@ -354,11 +354,13 @@ php artisan serve --host=127.0.0.1 --port=8017
 Open [the portal](http://127.0.0.1:8017/login). Set `APP_URL` to your local URL
 so activation links and invites point to the right address.
 
-| Account | Seeded identifier | Password |
+| Account | Seeded email (sign-in) | Password |
 | --- | --- | --- |
 | Admin | `admin@test.com` | `password` |
 | Teacher | `teacher@test.com` | `password` |
-| Student | `S-1001` (also S-1002/S-1003) | `password` |
+| Student | `student1@test.com` (also `student2@test.com`, `student3@test.com`; student numbers `S-1001`–`S-1003`) | `password` |
+
+All staff and student accounts sign in with their email address on `/login` (`AuthController::login`); student numbers are school identifiers shown on rosters, report cards, and transcripts rather than login usernames.
 
 Demo credentials are for local use only. Bootstrap a real administrator with
 `php artisan admin:create "Admin Name" admin@example.com` (interactive password).
@@ -749,11 +751,11 @@ before/after development checks are in the approved OpenCode temporary directory
 
 Demo sign-in details (isolated DB run):
 
-| Account | Identifier | Password / access |
+| Account | Sign-in email / access | Password / access |
 | --- | --- | --- |
 | Admin | `admin@test.com` | `password` |
 | Teacher | `teacher@test.com` | `password` |
-| Student | `S-1001`, `S-1002`, `S-1003` | `password` |
+| Student | `student1@test.com`, `student2@test.com`, `student3@test.com` (`S-1001`–`S-1003`) | `password` |
 | Guardian | Admin → Guardians → Create → Issue / renew access link | One-time link from admin response |
 
 The guardian's one-time link is consumed and its session is deliberately revoked at the
@@ -833,3 +835,11 @@ deploy. Sign in and remove both bootstrap variables after confirming the account
 works. Repeated starts preserve an existing admin's credentials. Use only
 synthetic data on the Free instance because its local files are ephemeral and its
 database expires after 30 days.
+
+## Academic Analytics, Attendance, Verified Transcripts & REST API
+
+- **Configurable Grading Scales & Weighted GPA:** `grading_scales` + `classes.credit_hours` + `App\Actions\AcademicStanding` provide exact BCMath letter-grade mapping, 4.0 GPA point conversion, and credit-weighted term/cumulative GPA (with built-in A/B/C/D/F defaults when unseeded). PostgreSQL GIN indexes optimize JSONB publication lookups.
+- **Attendance Management:** Teachers record daily class attendance (`present`, `absent`, `late`, `excused`) under class locks; students review their own attendance history; guardians see a read-only attendance overview for actively linked students.
+- **Explainable At-Risk Early-Warning Engine:** `App\Actions\DetectAtRiskStudents` evaluates grade thresholds, declining quarter-over-quarter trends, missing assessments, unsubmitted quizzes, attendance rate, and unexcused absences to surface deterministic `low` / `medium` / `high` risk alerts with human-readable reasons on teacher and admin dashboards.
+- **Printable Official Transcripts & Cryptographic Verification:** `App\Actions\BuildStudentTranscript` compiles multi-subject semester transcripts (including latest append-only correction overlays) with `@media print` styling and a deterministic HMAC-SHA256 verification code publicly verifiable at `/verify/{code}` without leaking sensitive PII.
+- **Versioned Sanctum REST API (`/api/v1/*`):** Bearer-token API (`POST /api/v1/tokens`, `DELETE /api/v1/tokens/current`, `GET /api/v1/me`, `GET /api/v1/classes`, `GET /api/v1/classes/{classroom}/attendance`, `GET /api/v1/classes/{classroom}/at-risk`, `GET /api/v1/transcripts/{semester}`) alongside all legacy routes, with zero Closure routes so `php artisan route:cache` succeeds in CI and production.

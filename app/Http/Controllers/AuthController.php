@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -12,6 +13,31 @@ class AuthController extends Controller
     public function showLogin()
     {
         return auth()->check() ? redirect('/') : view('auth.login');
+    }
+
+    public function redirectToLogin(): RedirectResponse
+    {
+        return redirect()->route('login');
+    }
+
+    public function redirectRegister(Request $request): RedirectResponse
+    {
+        $token = $request->query('invite');
+
+        if (is_string($token) && $token !== '') {
+            return redirect()->route('student.invites.show', ['token' => $token]);
+        }
+
+        return redirect()->route('login');
+    }
+
+    public function signOut(Request $request): RedirectResponse
+    {
+        auth()->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login');
     }
 
     public function login(Request $request)

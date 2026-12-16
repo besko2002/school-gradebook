@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\DetectAtRiskStudents;
 use App\Http\Controllers\Controller;
 use App\Models\Assessment;
 use App\Models\Classroom;
@@ -13,8 +14,10 @@ use App\Models\User;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(DetectAtRiskStudents $atRiskDetector)
     {
+        $atRisk = $atRiskDetector->forSchool();
+
         return view('admin.dashboard', [
             'counts' => [
                 'schoolYears' => SchoolYear::count(),
@@ -25,7 +28,11 @@ class DashboardController extends Controller
                 'students' => User::where('role', 'student')->count(),
                 'classes' => Classroom::count(),
                 'assessments' => Assessment::count(),
+                'atRiskHigh' => $atRisk['summary']['high'],
+                'atRiskMedium' => $atRisk['summary']['medium'],
             ],
+            'atRiskSummary' => $atRisk['summary'],
+            'atRiskAlerts' => array_slice($atRisk['alerts'], 0, 10),
             'pendingActivations' => User::where('is_active', false)
                 ->whereIn('role', ['teacher', 'student'])
                 ->latest()

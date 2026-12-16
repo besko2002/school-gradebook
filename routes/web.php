@@ -3,37 +3,48 @@
 use App\Http\Controllers\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Admin\ClassroomController as AdminClassroomController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\EnrollmentWorkflowController;
+use App\Http\Controllers\Admin\GuardianController;
 use App\Http\Controllers\Admin\QuarterController as AdminQuarterController;
+use App\Http\Controllers\Admin\RosterImportController;
 use App\Http\Controllers\Admin\SchoolYearController as AdminSchoolYearController;
 use App\Http\Controllers\Admin\SectionController as AdminSectionController;
 use App\Http\Controllers\Admin\SemesterController as AdminSemesterController;
+use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassAnnouncementController;
-use App\Models\Assessment;
-use App\Models\ClassInvite;
-use App\Models\Classroom;
-use App\Models\Enrollment;
-use App\Models\Grade;
-use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GuardianPortalController;
 use App\Http\Controllers\LearningController;
+use App\Http\Controllers\PublicationCorrectionController;
+use App\Http\Controllers\QuarterGradebookController;
 use App\Http\Controllers\QuizController;
 use App\Http\Controllers\QuizTransferController;
+use App\Http\Controllers\StudentClassroomController;
+use App\Http\Controllers\TeacherClassroomController;
+use App\Http\Controllers\TranscriptController;
+use App\Http\Controllers\TranscriptVerificationController;
+use App\Http\Middleware\GuardianPortal;
+use App\Http\Middleware\PrivateGuardianResponse;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Web Routes: School Gradebook
+|--------------------------------------------------------------------------
+| All routes use dedicated controller actions so `php artisan route:cache`
+| compiles cleanly in production with zero Closure routes.
+*/
+
+// Public read-only cryptographic transcript verification (no PII leakage)
+Route::get('verify/{code}', [TranscriptVerificationController::class, 'show'])
+    ->where('code', '[A-Za-z0-9-]+')
+    ->name('transcripts.verify');
 
 Route::middleware(['auth', 'role:teacher'])->group(function () {
     Route::get('quizzes/{quiz}/gradebook-transfer', [QuizTransferController::class, 'show'])->name('quizzes.transfer.preview');
     Route::post('quizzes/{quiz}/gradebook-transfer', [QuizTransferController::class, 'store'])->name('quizzes.transfer.import');
 });
-use App\Http\Controllers\QuarterGradebookController;
-use App\Http\Controllers\Admin\GuardianController;
-use App\Http\Controllers\Admin\EnrollmentWorkflowController;
-use App\Http\Controllers\Admin\RosterImportController;
-use App\Http\Controllers\GuardianPortalController;
-use App\Http\Controllers\PublicationCorrectionController;
-use App\Http\Middleware\{GuardianPortal, PrivateGuardianResponse};
 
 Route::middleware(PrivateGuardianResponse::class)->prefix('guardian')->name('guardian.')->group(function () {
     Route::get('access/{token}', [GuardianPortalController::class, 'access'])->where('token', '[A-Za-z0-9]{64}')->name('access');
@@ -41,6 +52,7 @@ Route::middleware(PrivateGuardianResponse::class)->prefix('guardian')->name('gua
     Route::middleware(GuardianPortal::class)->group(function () {
         Route::get('/', [GuardianPortalController::class, 'index'])->name('index');
         Route::get('students/{student}/reports/{publication}', [GuardianPortalController::class, 'report'])->name('report');
+        Route::get('students/{student}/transcripts/{semester}', [GuardianPortalController::class, 'transcript'])->name('transcript');
         Route::post('logout', [GuardianPortalController::class, 'logout'])->name('logout');
     });
 });
@@ -67,11 +79,17 @@ Route::middleware(['auth', 'role:teacher'])->group(function () {
     Route::post('quarter-gradebooks/{book}/publish', [QuarterGradebookController::class, 'publish'])->name('quarters.publish');
     Route::post('classes/{classroom}/semester-report', [QuarterGradebookController::class, 'semester'])->name('semester.publish');
 });
+
 Route::middleware('auth')->group(function () {
     Route::get('quarter-results/{publication}', [QuarterGradebookController::class, 'quarterReport'])->name('quarters.report');
     Route::get('semester-reports/{publication}', [QuarterGradebookController::class, 'semesterReport'])->name('semester.report');
 });
-Route::get('my-grade-reports', [QuarterGradebookController::class, 'studentIndex'])->middleware(['auth', 'role:student'])->name('student.reports');
+
+Route::middleware(['auth', 'role:student'])->group(function () {
+    Route::get('my-grade-reports', [QuarterGradebookController::class, 'studentIndex'])->name('student.reports');
+    Route::get('my-transcripts/{semester}', [TranscriptController::class, 'student'])->name('student.transcript');
+    Route::get('my-attendance', [AttendanceController::class, 'studentIndex'])->name('student.attendance');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('learning/classes/{classroom}', [LearningController::class, 'index'])->name('learning.index');
@@ -100,25 +118,8 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes: School Gradebook
-|--------------------------------------------------------------------------
-| Session-based authentication with CSRF protection for Blade workflows.
-*/
-
 // Root redirect - role aware
-Route::get('/', function () {
-    if (!auth()->check()) {
-        return redirect()->route('login');
-    }
-
-    return match (auth()->user()->role) {
-        'admin' => redirect()->route('admin.dashboard'),
-        'teacher' => redirect()->route('teacher.dashboard'),
-        default => redirect()->route('student.results'),
-    };
-});
+Route::get('/', [DashboardController::class, 'home'])->name('home');
 
 // ============================================================
 // Sign-in
@@ -129,7 +130,7 @@ Route::post('login', [AuthController::class, 'login'])
 
 // Old sign-in links lead to the shared form. Existing form submissions still work.
 foreach (['student', 'teacher', 'admin'] as $role) {
-    Route::get("login/{$role}", fn () => redirect()->route('login'))->name("login.{$role}");
+    Route::get("login/{$role}", [AuthController::class, 'redirectToLogin'])->name("login.{$role}");
     Route::post("login/{$role}", [AuthController::class, 'login'])
         ->middleware('throttle:5,1')->name("login.{$role}.submit");
 }
@@ -144,22 +145,8 @@ Route::post('activate/{token}', [AuthController::class, 'activate'])
 // ============================================================
 // Previously issued class links still work for school-managed accounts.
 // ============================================================
-Route::get('register', function (Request $request) {
-    $token = $request->query('invite');
-
-    if (is_string($token) && $token !== '') {
-        return redirect()->route('student.invites.show', ['token' => $token]);
-    }
-
-    return redirect()->route('login');
-});
-
-Route::post('sign-out', function () {
-    auth()->logout();
-    request()->session()->invalidate();
-    request()->session()->regenerateToken();
-    return redirect()->route('login');
-})->name('sign-out');
+Route::get('register', [AuthController::class, 'redirectRegister'])->name('register');
+Route::post('sign-out', [AuthController::class, 'signOut'])->name('sign-out');
 
 // ============================================================
 // Admin portal: academic setup, accounts, class assignments
@@ -215,313 +202,36 @@ Route::middleware('auth')->group(function () {
 });
 
 // ============================================================
-// Teacher portal: assigned classes, assessments, grading
+// Teacher portal: assigned classes, attendance, assessments, grading
 // ============================================================
 Route::middleware(['auth', 'role:teacher'])->group(function () {
     Route::get('teacher/announcements', [ClassAnnouncementController::class, 'teacherIndex'])->name('teacher.announcements.index');
     Route::post('teacher/announcements', [ClassAnnouncementController::class, 'store'])->name('teacher.announcements.store');
 
-    Route::post('classes', function (Request $request) {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'semester' => 'required|string|max:255',
-            'code' => 'nullable|string|max:64|unique:classes,code',
-            'section_id' => 'nullable|exists:sections,id',
-        ]);
-        $classroom = Classroom::create([
-            'name' => $data['name'],
-            'semester' => $data['semester'],
-            'code' => $data['code'] ?? Str::upper(Str::random(8)),
-            'section_id' => $data['section_id'] ?? null,
-            'teacher_id' => $request->user()->id,
-        ]);
-        return redirect()->route('teacher.dashboard')->with('success', "Course '{$classroom->name}' created.");
-    })->name('teacher.classes.store');
+    Route::post('classes', [TeacherClassroomController::class, 'store'])->name('teacher.classes.store');
+    Route::post('classes/{classroom}/invite', [TeacherClassroomController::class, 'storeInvite'])->name('teacher.invites.store');
+    Route::post('invites/{invite}/revoke', [TeacherClassroomController::class, 'revokeInvite'])->name('teacher.invites.revoke');
 
-    Route::post('classes/{classroom}/invite', function (Request $request, Classroom $classroom) {
-        abort_unless($classroom->teacher_id === $request->user()->id, 403);
-        $token = Str::random(48);
-        ClassInvite::where('class_id', $classroom->id)->whereNull('revoked_at')->whereNull('accepted_at')
-            ->where('expires_at', '>', now())->update(['revoked_at' => now(), 'updated_at' => now()]);
-        ClassInvite::create([
-            'class_id' => $classroom->id,
-            'teacher_id' => $request->user()->id,
-            'token_hash' => hash('sha256', $token),
-            'expires_at' => now()->addDays(7),
-        ]);
-        return back()->with('success', 'Invite created. It expires in 7 days.')->with('invite_url', route('student.invites.show', ['token' => $token]));
-    })->name('teacher.invites.store');
+    Route::get('dashboard', [DashboardController::class, 'teacher'])->name('teacher.dashboard');
+    Route::get('classes/{classroom}', [TeacherClassroomController::class, 'show'])->name('teacher.classes.show');
 
-    Route::post('invites/{invite}/revoke', function (Request $request, ClassInvite $invite) {
-        abort_unless($invite->teacher_id === $request->user()->id, 403);
-        if (!$invite->accepted_at) {
-            $invite->revoked_at = now();
-            $invite->save();
-        }
-        return back()->with('success', 'Invite revoked.');
-    })->name('teacher.invites.revoke');
+    Route::get('classes/{classroom}/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+    Route::post('classes/{classroom}/attendance', [AttendanceController::class, 'store'])->name('attendance.store');
 
-    Route::get('dashboard', function (Request $request) {
-        $user = $request->user();
-        $portalSection = $request->query('view', 'courses');
-        $pageTitle = match ($portalSection) {
-            'courses' => 'Teaching dashboard',
-            'drafts' => 'Draft assessments',
-            'create' => 'Create a course',
-            default => abort(404),
-        };
-
-        $classrooms = $portalSection === 'courses'
-            ? Classroom::where('teacher_id', $user->id)->get()
-            : collect();
-        $drafts = $portalSection === 'drafts'
-            ? Assessment::where('status', 'draft')
-                ->whereHas('classroom', fn ($query) => $query->where('teacher_id', $user->id))
-                ->with('classroom')->get()
-            : collect();
-
-        return view('teacher.dashboard', compact('classrooms', 'drafts', 'user', 'portalSection', 'pageTitle'));
-    })->name('teacher.dashboard');
-
-    Route::get('classes/{classroom}', function (Request $request, Classroom $classroom) {
-        abort_unless($classroom->teacher_id === $request->user()->id, 403);
-        $classroom->load(['teacher', 'enrollments.student', 'assessments.grades.student', 'section']);
-        $classroom->setRelation('activeInvite', ClassInvite::where('class_id', $classroom->id)
-            ->whereNull('revoked_at')->whereNull('accepted_at')->where('expires_at', '>', now())->latest()->first());
-        $needsGrading = $request->boolean('needs_grading');
-        $assessments = $classroom->assessments->whereNull('quarter_gradebook_id');
-        if ($needsGrading) {
-            $assessments = $assessments->filter(fn (Assessment $assessment) =>
-                $assessment->status === 'draft' && $assessment->grades->whereNull('score')->isNotEmpty()
-            );
-        }
-
-        return view('teacher.course', [
-            'classroom' => $classroom,
-            'assessmentGroups' => $assessments->groupBy('category'),
-            'needsGrading' => $needsGrading,
-        ]);
-    })->name('teacher.classes.show');
-
-    Route::post('assessments/{classroom}', function (Request $request, Classroom $classroom) {
-        if ($classroom->teacher_id !== $request->user()->id) {
-            abort(403);
-        }
-
-        $data = $request->validate([
-            'title' => 'required|string|min:3|max:255',
-            'max_score' => 'required|integer|min:1',
-            'category' => ['sometimes', 'required', \Illuminate\Validation\Rule::in(array_keys(Assessment::CATEGORIES))],
-        ]);
-
-        DB::transaction(function () use ($data, $request, $classroom) {
-            $assessment = Assessment::create([
-                ...$data,
-                'status' => 'draft',
-                'class_id' => $classroom->id,
-                // Author metadata: keeps the teacher who created the assessment.
-                'teacher_id' => $request->user()->id,
-            ]);
-
-            // Snapshot the active roster at creation time.
-            $classroom->enrollments()
-                ->where('status', 'active')
-                ->each(function ($enrollment) use ($assessment) {
-                    Grade::create([
-                        'assessment_id' => $assessment->id,
-                        'student_id' => $enrollment->student_id,
-                        'score' => null,
-                    ]);
-                });
-        });
-
-        return back()->with('success', "Assessment '{$request->title}' created with snapshot roster.");
-    })->name('teacher.assessments.store');
-
-    Route::post('assessments/{assessment}/scores', function (Request $request, Assessment $assessment) {
-        // Authorization follows the current class assignment, not the original author.
-        if ($assessment->classroom->teacher_id !== $request->user()->id) {
-            abort(403);
-        }
-
-        $request->validate([
-            'grades' => 'required|array|min:1',
-            'grades.*.student_id' => 'required|exists:users,id,role,student',
-            'grades.*.score' => 'nullable|integer',
-        ]);
-
-        DB::transaction(function () use ($request, $assessment) {
-            $locked = \App\Actions\LockAssessment::handle($assessment, true);
-
-            if ($locked->status !== 'draft') {
-                abort(422, 'Cannot modify scores of a published assessment.');
-            }
-
-            $maxScore = $locked->max_score;
-            $rosterIds = $locked->grades()->pluck('student_id')->toArray();
-
-            foreach ($request->grades as $entry) {
-                if (!in_array($entry['student_id'], $rosterIds)) {
-                    abort(422, 'Student not on assessment roster.');
-                }
-
-                if (isset($entry['score']) && ($entry['score'] < 0 || $entry['score'] > $maxScore)) {
-                    abort(422, "Score must be between 0 and {$maxScore}");
-                }
-            }
-
-            foreach ($request->grades as $entry) {
-                if (isset($entry['score']) && $entry['score'] !== '') {
-                    Grade::where('assessment_id', $locked->id)
-                        ->where('student_id', $entry['student_id'])
-                        ->update([
-                            'score' => (int) $entry['score'],
-                            'graded_at' => now(),
-                            'graded_by' => auth()->id(),
-                            'manual_score_at' => now()->toIso8601String(),
-                        ]);
-                }
-            }
-        });
-
-        return back()->with('success', "Scores saved successfully for {$assessment->title}.");
-    })->name('teacher.assessments.scores');
-
-    Route::post('assessments/{assessment}/publish', function (Request $request, Assessment $assessment) {
-        // Authorization follows the current class assignment, not the original author.
-        if ($assessment->classroom->teacher_id !== $request->user()->id) {
-            abort(403);
-        }
-
-        DB::transaction(function () use ($request, $assessment) {
-            $locked = \App\Actions\LockAssessment::handle($assessment);
-            \App\Actions\LockAssessment::individualPublication($locked);
-
-            if ($locked->status === 'published') {
-                return;
-            }
-
-            $rosterCount = $locked->grades()->count();
-            if ($rosterCount === 0) {
-                abort(422, 'Cannot publish: assessment roster is empty.');
-            }
-
-            $missingCount = $locked->grades()->whereNull('score')->count();
-            if ($missingCount > 0) {
-                abort(422, 'Cannot publish: some students do not have grades entered.');
-            }
-
-            $locked->status = 'published';
-            $locked->published_at = now();
-            $locked->published_by = $request->user()->id;
-            $locked->save();
-        });
-
-        return back()->with('success', "Assessment '{$assessment->title}' published successfully!");
-    })->name('teacher.assessments.publish');
+    Route::post('assessments/{classroom}', [TeacherClassroomController::class, 'storeAssessment'])->name('teacher.assessments.store');
+    Route::post('assessments/{assessment}/scores', [TeacherClassroomController::class, 'saveScores'])->name('teacher.assessments.scores');
+    Route::post('assessments/{assessment}/publish', [TeacherClassroomController::class, 'publishAssessment'])->name('teacher.assessments.publish');
 });
 
 // ============================================================
-// Student portal: enrolled classes and own published grades
+// Student portal: enrolled classes, attendance, and own published grades
 // ============================================================
 Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('student/announcements', [ClassAnnouncementController::class, 'studentIndex'])->name('student.announcements.index');
 
-    Route::post('courses/join', function (Request $request) {
-        $data = $request->validate(['invite_token' => 'required|string']);
-        $token = trim($data['invite_token']);
-        if (filter_var($token, FILTER_VALIDATE_URL)) {
-            parse_str((string) parse_url($token, PHP_URL_QUERY), $query);
-            $path = (string) parse_url($token, PHP_URL_PATH);
-            $token = match (true) {
-                is_string($query['invite'] ?? null) => $query['invite'],
-                preg_match('~/courses/join/([A-Za-z0-9_-]+)$~', $path, $matches) === 1 => $matches[1],
-                default => '',
-            };
-        }
-        if ($token === '') abort(422, 'Enter a valid teacher invite link or token.');
-        $invite = DB::transaction(function () use ($token, $request) {
-            $invite = ClassInvite::where('token_hash', hash('sha256', $token))->lockForUpdate()->first();
-            if (!$invite || !$invite->isUsable()) {
-                abort(422, 'This class invite is invalid, expired, revoked, or already used.');
-            }
-            Enrollment::firstOrCreate(['class_id' => $invite->class_id, 'student_id' => $request->user()->id], ['status' => 'active']);
-            $invite->accepted_at = now();
-            $invite->save();
-            return $invite;
-        });
-        return redirect()->route('student.classes.show', $invite->class_id)->with('success', 'You joined the course.');
-    })->name('student.classes.join');
-
-    Route::get('courses/{classroom}', function (Request $request, Classroom $classroom) {
-        $enrolled = $classroom->enrollments()->where('student_id', $request->user()->id)->where('status', 'active')->exists();
-        abort_unless($enrolled, 403);
-        $classroom->load('teacher');
-        $grades = $classroom->assessments()->whereNull('quarter_gradebook_id')->where('status', 'published')->with(['grades' => fn ($query) => $query->where('student_id', $request->user()->id)])->get()
-            ->flatMap(fn ($assessment) => $assessment->grades->map(fn ($grade) => [
-                'assessment_id' => $assessment->id, 'title' => $assessment->title, 'max_score' => $assessment->max_score,
-                'score' => $grade->score, 'published_at' => $assessment->published_at,
-                'category' => $assessment->category,
-            ]))->values();
-
-        $scoredGrades = $grades->whereNotNull('score');
-        $gradeGroups = $scoredGrades->groupBy('category');
-        $earnedPoints = $scoredGrades->sum('score');
-        $possiblePoints = $scoredGrades->sum('max_score');
-
-        return view('student.course', compact('classroom', 'gradeGroups', 'earnedPoints', 'possiblePoints'));
-    })->name('student.classes.show');
-
-    Route::get('courses/join/{token}', function (Request $request, string $token) {
-        $invite = ClassInvite::where('token_hash', hash('sha256', $token))->whereNull('revoked_at')->whereNull('accepted_at')->where('expires_at', '>', now())->first();
-        abort_unless($invite, 404);
-        return redirect()->route('student.results', ['view' => 'join', 'invite' => $token]);
-    })->name('student.invites.show');
-
-    Route::get('results', function (Request $request) {
-        $user = $request->user();
-
-        $portalSection = $request->query('view', $request->has('invite') ? 'join' : 'courses');
-        $pageTitle = match ($portalSection) {
-            'courses' => 'My courses',
-            'grades' => 'Recent grades',
-            'join' => 'Join a course',
-            default => abort(404),
-        };
-        $classrooms = $portalSection === 'courses'
-            ? Classroom::whereHas('enrollments', fn ($query) => $query->where('student_id', $user->id)->where('status', 'active'))
-                ->with('teacher')->get()
-            : collect();
-
-        if ($portalSection !== 'grades') {
-            return view('student.dashboard', compact('classrooms', 'user', 'portalSection', 'pageTitle'));
-        }
-
-        $publishedAssessments = Assessment::whereNull('quarter_gradebook_id')->where('status', 'published')
-            ->whereHas('grades', function ($query) use ($user) {
-                $query->where('student_id', $user->id);
-            })
-            // Only grades from classes the student is actively enrolled in.
-            ->whereHas('classroom.enrollments', function ($query) use ($user) {
-                $query->where('student_id', $user->id)->where('status', 'active');
-            })
-            ->with(['classroom', 'grades' => fn ($query) => $query->where('student_id', $user->id)])
-            ->orderByDesc('published_at')
-            ->limit(5)
-            ->get();
-
-        $grades = $publishedAssessments->map(function ($assessment) {
-            $grade = $assessment->grades->first();
-            return [
-                'assessment_id' => $assessment->id,
-                'title' => $assessment->title,
-                'max_score' => $assessment->max_score,
-                'score' => $grade ? $grade->score : null,
-                'published_at' => $assessment->published_at,
-                'course_name' => $assessment->classroom->name,
-            ];
-        });
-
-        return view('student.dashboard', compact('grades', 'classrooms', 'user', 'portalSection', 'pageTitle'));
-    })->name('student.results');
+    Route::post('courses/join', [StudentClassroomController::class, 'join'])->name('student.classes.join');
+    Route::get('courses/join/{token}', [StudentClassroomController::class, 'showInvite'])->name('student.invites.show');
+    Route::get('courses/{classroom}/attendance', [AttendanceController::class, 'studentClass'])->name('student.classes.attendance');
+    Route::get('courses/{classroom}', [StudentClassroomController::class, 'show'])->name('student.classes.show');
+    Route::get('results', [StudentClassroomController::class, 'results'])->name('student.results');
 });

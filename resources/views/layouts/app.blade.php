@@ -76,13 +76,14 @@
                 <div class="nav-group">
                     <p class="nav-group-title">Learning</p>
                     <a class="nav-link" href="{{ route('student.results') }}" @if ((request()->routeIs('student.results') && ($portalSection ?? null) === 'courses') || request()->routeIs('student.classes.show', 'learning.*')) aria-current="page" @endif>My courses</a>
+                    <a class="nav-link" href="{{ route('student.attendance') }}" @if (request()->routeIs('student.attendance', 'student.classes.attendance')) aria-current="page" @endif>My attendance</a>
                     <a class="nav-link" href="{{ route('student.results', ['view' => 'join']) }}" @if (request()->routeIs('student.results') && ($portalSection ?? null) === 'join') aria-current="page" @endif>Join a course</a>
                     <a class="nav-link" href="{{ route('student.announcements.index') }}" @if (request()->routeIs('student.announcements.*')) aria-current="page" @endif>Announcements</a>
                 </div>
                 <div class="nav-group">
                     <p class="nav-group-title">Grades</p>
                     <a class="nav-link" href="{{ route('student.results', ['view' => 'grades']) }}" @if (request()->routeIs('student.results') && ($portalSection ?? null) === 'grades') aria-current="page" @endif>Recent grades</a>
-                    <a class="nav-link" href="{{ route('student.reports') }}" @if (request()->routeIs('student.reports', 'quarters.report', 'semester.report')) aria-current="page" @endif>Published reports</a>
+                    <a class="nav-link" href="{{ route('student.reports') }}" @if (request()->routeIs('student.reports', 'quarters.report', 'semester.report', 'student.transcript')) aria-current="page" @endif>Published reports</a>
                 </div>
             @endif
         </nav>

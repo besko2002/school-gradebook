@@ -25,12 +25,14 @@ jobs:
             createdb -U gradebook gradebook_ci
       - name: Build the gradebook image
         run: docker compose --env-file .env.ci -p gradebook-ci build app
-      - name: Run tests and compile Blade templates
+      - name: Run tests, cache routes, and compile Blade templates
         run: |
           docker compose --env-file .env.ci -p gradebook-ci run --rm -T --no-deps \
             --user root -e APP_ENV=testing -e DB_DATABASE=gradebook_ci \
             -e CACHE_STORE=array -e SESSION_DRIVER=array app sh -ec '
               touch .env.testing
               php vendor/bin/pest --colors=never
+              php artisan route:cache
+              php artisan route:clear
               php artisan view:cache
             '

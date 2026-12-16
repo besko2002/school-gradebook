@@ -24,6 +24,41 @@
             </div>
         </section>
 
+        <section class="section panel" aria-labelledby="teacher-at-risk">
+            <div class="section-heading">
+                <h2 id="teacher-at-risk">At-risk early warnings</h2>
+                <span class="badge">{{ $atRiskSummary['high'] ?? 0 }} high · {{ $atRiskSummary['medium'] ?? 0 }} medium</span>
+            </div>
+            @if (!empty($atRiskAlerts))
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Student</th>
+                                <th scope="col">Course</th>
+                                <th scope="col">Risk</th>
+                                <th scope="col">Score</th>
+                                <th scope="col">Contributing factors</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($atRiskAlerts as $alert)
+                                <tr>
+                                    <th scope="row">{{ $alert['student_name'] }}</th>
+                                    <td><a href="{{ route('teacher.classes.show', $alert['class_id']) }}">{{ $alert['class_name'] }}</a></td>
+                                    <td><span class="badge risk-{{ $alert['risk_level'] }}">{{ ucfirst($alert['risk_level']) }}</span></td>
+                                    <td class="number"><strong>{{ $alert['risk_score'] }}/100</strong></td>
+                                    <td>{{ implode('; ', $alert['reasons']) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="muted">No students in your classes are currently flagged as medium or high risk.</p>
+            @endif
+        </section>
+
     @elseif ($portalSection === 'drafts')
         <section id="draft-assessments" class="section panel">
             <ul class="list">

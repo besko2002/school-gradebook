@@ -14,7 +14,11 @@ class Classroom extends Model
     protected $table = 'classes';
 
     protected $fillable = [
-        'name', 'code', 'semester', 'semester_id', 'section_id', 'teacher_id',
+        'name', 'code', 'semester', 'semester_id', 'section_id', 'teacher_id', 'credit_hours',
+    ];
+
+    protected $casts = [
+        'credit_hours' => 'decimal:2',
     ];
 
     // ---- Relationships ----
@@ -43,5 +47,20 @@ class Classroom extends Model
     public function assessments(): HasMany
     {
         return $this->hasMany(Assessment::class, 'class_id');
+    }
+
+    public function attendanceSessions(): HasMany
+    {
+        return $this->hasMany(AttendanceSession::class, 'class_id');
+    }
+
+    public function quarterGradebooks(): HasMany
+    {
+        return $this->hasMany(QuarterGradebook::class, 'class_id');
+    }
+
+    public function quizzes(): HasMany
+    {
+        return $this->hasMany(Quiz::class, 'class_id');
     }
 }

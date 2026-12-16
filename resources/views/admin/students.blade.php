@@ -27,7 +27,7 @@
                 <div class="field">
                     <label for="student-number">Student number</label>
                     <input id="student-number" name="student_number" value="{{ old('student_number') }}" autocomplete="off" required>
-                    <small>This is the sign-in identifier for the student portal.</small>
+                    <small>School identifier displayed on rosters, reports, and transcripts. Students sign in with email.</small>
                 </div>
                 <div class="field span-2">
                     <label for="student-email">Email address</label>

@@ -1481,3 +1481,107 @@ tbody th[scope="row"] {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* ---------- At-Risk & Attendance Badges ---------- */
+
+.badge.risk-high,
+.badge.attendance-absent {
+    background: var(--red-wash);
+    color: var(--red);
+    border-color: var(--red);
+}
+
+.badge.risk-medium,
+.badge.attendance-late {
+    background: var(--surface-yellow);
+    color: var(--ink);
+    border-color: var(--ink);
+}
+
+.badge.risk-low,
+.badge.attendance-present {
+    background: var(--green-wash);
+    color: var(--green);
+    border-color: var(--green);
+}
+
+.badge.attendance-excused {
+    background: var(--accent-wash);
+    color: var(--accent-dark);
+    border-color: var(--accent-dark);
+}
+
+/* ---------- Official Transcript Sheet ---------- */
+
+.transcript-sheet {
+    background: var(--surface);
+    border: 2px solid var(--ink);
+    padding: 1.75rem;
+}
+
+.transcript-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 2px solid var(--ink);
+}
+
+.transcript-metrics {
+    margin-bottom: 1.5rem;
+}
+
+.transcript-verification {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 2px dashed var(--line);
+}
+
+@media print {
+    body {
+        background: #ffffff !important;
+        background-image: none !important;
+        color: #000000 !important;
+        font-size: 11pt;
+    }
+
+    .skip-link,
+    .sidebar,
+    .workspace-bar,
+    .no-print,
+    .actions,
+    form.form,
+    .alert {
+        display: none !important;
+    }
+
+    .shell {
+        display: block !important;
+    }
+
+    .main {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: none !important;
+    }
+
+    .panel,
+    .transcript-sheet,
+    .stat-card {
+        box-shadow: none !important;
+        border: 1px solid #222222 !important;
+        background: #ffffff !important;
+        break-inside: avoid;
+    }
+
+    .transcript-sheet {
+        padding: 1rem !important;
+    }
+
+    a {
+        color: #000000 !important;
+        text-decoration: none;
+    }
+}

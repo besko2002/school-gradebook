@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\{QuarterCalculation, QuarterGradebooks};
+use App\Actions\{AcademicStanding, BuildStudentTranscript, QuarterCalculation, QuarterGradebooks};
 use App\Models\{Assessment, Classroom, Quarter, QuarterGradebook, QuarterPublication, SemesterPublication};
 use App\Support\ClassAccess;
 use App\Support\PublishedResults;
@@ -98,14 +98,18 @@ class QuarterGradebookController extends Controller
         return redirect()->route('semester.report', $publication);
     }
 
-    public function studentIndex(Request $request)
+    public function studentIndex(Request $request, BuildStudentTranscript $transcripts)
     {
-        $id = $request->user()->id;
+        $user = $request->user();
+        $id = $user->id;
         // Membership in the published roster grants own historical report access,
         // even if enrollment subsequently ends. Never return all students' JSON.
         $quarters = QuarterPublication::whereRaw('jsonb_exists(snapshot->\'results\', ?)', [(string) $id])->get();
         $reports = SemesterPublication::whereRaw('jsonb_exists(snapshot->\'results\', ?)', [(string) $id])->get();
-        return view('quarters.student-index', compact('quarters', 'reports'));
+        $transcriptSemesters = $transcripts->availableSemesters($user);
+        $standing = AcademicStanding::forStudent($user);
+
+        return view('quarters.student-index', compact('quarters', 'reports', 'transcriptSemesters', 'standing'));
     }
 
     private function visibleResults(Request $request, Classroom $classroom, array $snapshot): array

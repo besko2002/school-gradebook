@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Actions\AcademicStanding;
 use App\Models\{QuarterCorrectionRevision, QuarterPublication, SemesterCorrectionRevision, SemesterPublication};
 
 /**
@@ -54,5 +55,23 @@ class PublishedResults
         }
 
         return $snapshot;
+    }
+
+    public static function letterGrade(string|int|float $percentage, ?string $scaleName = null): string
+    {
+        return AcademicStanding::forPercentage($percentage, $scaleName)['letter'];
+    }
+
+    public static function gpaPoints(string|int|float $percentage, ?string $scaleName = null): string
+    {
+        return AcademicStanding::forPercentage($percentage, $scaleName)['gpa_points'];
+    }
+
+    /**
+     * @param  array<int, array{grade: string|int|float, credit_hours?: string|int|float|null, gpa_points?: string|int|float|null}>  $courses
+     */
+    public static function weightedGpa(array $courses, ?string $scaleName = null): array
+    {
+        return AcademicStanding::weightedGpa($courses, $scaleName);
     }
 }

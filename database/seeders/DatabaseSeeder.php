@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Classroom;
 use App\Models\Assessment;
 use App\Models\Grade;
+use App\Models\GradingScale;
 use App\Models\Quarter;
 use App\Models\SchoolYear;
 use App\Models\Section;
@@ -20,6 +21,20 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Seed default 4.0 grading scale bands.
+        foreach (GradingScale::DEFAULT_BANDS as $band) {
+            GradingScale::firstOrCreate(
+                ['name' => 'Standard 4.0', 'letter' => $band['letter']],
+                [
+                    'min_percentage' => $band['min_percentage'],
+                    'max_percentage' => $band['max_percentage'],
+                    'gpa_points' => $band['gpa_points'],
+                    'is_default' => true,
+                    'sort_order' => $band['sort_order'],
+                ],
+            );
+        }
+
         // School administrator for the Phase 1 admin workflows.
         User::firstOrCreate(['email' => 'admin@test.com'], [
             'name' => 'School Admin',

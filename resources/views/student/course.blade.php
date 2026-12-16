@@ -20,7 +20,10 @@
             <span aria-current="page">{{ $classroom->name }}</span>
         </nav>
 
-        <nav class="actions" aria-label="Class workspace"><a class="button" href="{{ route('learning.index', $classroom) }}">Lessons & quizzes</a></nav>
+        <nav class="actions" aria-label="Class workspace">
+            <a class="button" href="{{ route('learning.index', $classroom) }}">Lessons &amp; quizzes</a>
+            <a class="button secondary" href="{{ route('student.classes.attendance', $classroom) }}">Attendance</a>
+        </nav>
         <header class="panel record-header">
             <span class="record-icon" aria-hidden="true"><span class="brand-glyph"></span></span>
             <div>

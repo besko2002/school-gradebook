@@ -9,7 +9,11 @@
         <p>{{ $classroom->code }} · {{ $classroom->semester }}</p>
     </header>
 
-    <nav class="actions section" aria-label="Class workspace"><a class="button" href="{{ route('quarters.index', $classroom) }}">Quarter gradebooks</a><a class="button secondary" href="{{ route('learning.index', $classroom) }}">Lessons & quizzes</a></nav>
+    <nav class="actions section" aria-label="Class workspace">
+        <a class="button" href="{{ route('quarters.index', $classroom) }}">Quarter gradebooks</a>
+        <a class="button secondary" href="{{ route('learning.index', $classroom) }}">Lessons &amp; quizzes</a>
+        <a class="button secondary" href="{{ route('attendance.index', $classroom) }}">Attendance</a>
+    </nav>
     <div class="split">
         <section class="section panel" aria-labelledby="gradebook">
             <div class="section-heading"><h2 id="gradebook">Historical gradebook</h2></div>
@@ -63,15 +67,39 @@
                     </form>
                 @endif
             </div>
-            @if (session('invite_url'))
-                <div class="field actions">
-                    <label for="invite-url">Share this invite link</label>
-                    <input id="invite-url" type="url" value="{{ session('invite_url') }}" readonly>
-                    <small>Copy the link before leaving this page.</small>
-                </div>
-            @endif
         </section>
     </div>
+
+    @if (!empty($atRiskStudents))
+        <section class="section panel" aria-labelledby="class-at-risk">
+            <div class="section-heading">
+                <h2 id="class-at-risk">At-risk students in this class</h2>
+                <span class="badge">{{ $atRiskSummary['high'] ?? 0 }} high · {{ $atRiskSummary['medium'] ?? 0 }} medium</span>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Student</th>
+                            <th scope="col">Risk</th>
+                            <th scope="col">Score</th>
+                            <th scope="col">Contributing factors</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($atRiskStudents as $alert)
+                            <tr>
+                                <th scope="row">{{ $alert['student_name'] }}</th>
+                                <td><span class="badge risk-{{ $alert['risk_level'] }}">{{ ucfirst($alert['risk_level']) }}</span></td>
+                                <td class="number"><strong>{{ $alert['risk_score'] }}/100</strong></td>
+                                <td>{{ implode('; ', $alert['reasons']) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
 
     <section class="section" aria-labelledby="course-assessments">
         <div class="section-heading">

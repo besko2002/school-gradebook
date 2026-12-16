@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BuildStudentTranscript;
 use App\Actions\GuardianAccess;
-use App\Models\{GuardianStudentLink, SemesterPublication, User};
+use App\Models\{GuardianStudentLink, Semester, SemesterPublication, User};
+use App\Support\AttendanceSummary;
 use App\Support\PublishedResults;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
@@ -40,7 +42,7 @@ class GuardianPortalController extends Controller
             ->whereHas('student', fn ($q) => $q->where('role', 'student'))->exists(), 403, 'This student is not actively linked to your guardian profile.');
     }
 
-    public function index(Request $request)
+    public function index(Request $request, BuildStudentTranscript $transcripts)
     {
         $students = $this->students($request);
         $studentId = $request->validate(['student_id' => 'nullable|integer|min:1'])['student_id'] ?? $students->first()?->id;
@@ -48,7 +50,10 @@ class GuardianPortalController extends Controller
         $selected = $students->firstWhere('id', (int) $studentId);
         $reports = $selected ? SemesterPublication::whereRaw('jsonb_exists(snapshot->\'results\', ?)', [(string) $selected->id])
             ->orderByDesc('published_at')->get() : collect();
-        return view('guardian.index', compact('students', 'selected', 'reports'));
+        $attendanceSummary = $selected ? AttendanceSummary::forStudent($selected->id) : null;
+        $transcriptSemesters = $selected ? $transcripts->availableSemesters($selected) : collect();
+
+        return view('guardian.index', compact('students', 'selected', 'reports', 'attendanceSummary', 'transcriptSemesters'));
     }
 
     public function report(Request $request, User $student, SemesterPublication $publication)
@@ -61,6 +66,18 @@ class GuardianPortalController extends Controller
         $students = $this->students($request);
         $selected = $students->firstWhere('id', $student->id);
         return view('guardian.report', compact('publication', 'snapshot', 'results', 'students', 'selected'));
+    }
+
+    public function transcript(Request $request, User $student, Semester $semester, BuildStudentTranscript $builder)
+    {
+        $this->requireStudent($request, $student->id);
+        $transcript = $builder->forSemester($student, $semester);
+        abort_unless($transcript !== null, 404);
+
+        $students = $this->students($request);
+        $selected = $students->firstWhere('id', $student->id);
+
+        return view('transcripts.guardian', compact('transcript', 'semester', 'students', 'selected'));
     }
 
     public function logout(Request $request)

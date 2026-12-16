@@ -11,6 +11,7 @@ use App\Models\Semester;
 use App\Models\SemesterPublication;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -42,6 +43,7 @@ class ClassroomController extends Controller
             'code' => 'nullable|string|max:64|unique:classes,code',
             'semester_id' => 'required|integer|exists:semesters,id',
             'section_id' => ['nullable', Rule::exists('sections', 'id')->where('semester_id', $request->input('semester_id'))],
+            'credit_hours' => 'nullable|numeric|min:0.25|max:20',
         ]);
 
         $classroom = Classroom::create([
@@ -50,6 +52,7 @@ class ClassroomController extends Controller
             'semester' => Semester::findOrFail($data['semester_id'])->name,
             'semester_id' => $data['semester_id'],
             'section_id' => $data['section_id'] ?? null,
+            'credit_hours' => $data['credit_hours'] ?? 1.00,
         ]);
 
         return redirect()->route('admin.classes.show', $classroom)
@@ -66,11 +69,15 @@ class ClassroomController extends Controller
             'enrollments.student',
         ]);
 
+        $activeStudentIds = $classroom->enrollments
+            ->where('status', 'active')
+            ->pluck('student_id');
+
         return view('admin.classes.show', [
             'classroom' => $classroom,
             'teachers' => User::where('role', 'teacher')->orderBy('name')->get(),
             'availableStudents' => User::where('role', 'student')
-                ->whereNotIn('id', $classroom->enrollments->pluck('student_id'))
+                ->whereNotIn('id', $activeStudentIds)
                 ->orderBy('name')
                 ->get(),
             'activeEnrollments' => $classroom->enrollments
@@ -99,7 +106,11 @@ class ClassroomController extends Controller
             'teacher_id' => 'required|exists:users,id,role,teacher',
         ]);
 
-        $classroom->update(['teacher_id' => $data['teacher_id']]);
+        // Acquire the class row lock first to serialize with quarter/assessment operations.
+        DB::transaction(function () use ($classroom, $data) {
+            $locked = Classroom::whereKey($classroom->id)->lockForUpdate()->firstOrFail();
+            $locked->update(['teacher_id' => $data['teacher_id']]);
+        });
 
         return back()->with('success', 'Teacher assignment updated.');
     }
@@ -110,11 +121,18 @@ class ClassroomController extends Controller
             'semester_id' => 'required|integer|exists:semesters,id',
             'section_id' => ['nullable', Rule::exists('sections', 'id')->where('semester_id', $request->input('semester_id'))],
         ]);
-        $classroom->update([
-            'semester_id' => $data['semester_id'],
-            'semester' => Semester::findOrFail($data['semester_id'])->name,
-            'section_id' => $data['section_id'] ?? null,
-        ]);
+
+        // Acquire the class row lock first to prevent semester races against open/publish flows.
+        DB::transaction(function () use ($classroom, $data) {
+            $locked = Classroom::whereKey($classroom->id)->lockForUpdate()->firstOrFail();
+            $semester = Semester::findOrFail($data['semester_id']);
+            $locked->update([
+                'semester_id' => $semester->id,
+                'semester' => $semester->name,
+                'section_id' => $data['section_id'] ?? null,
+            ]);
+        });
+
         return back()->with('success', 'Semester and section updated.');
     }
 
@@ -124,10 +142,30 @@ class ClassroomController extends Controller
             'student_id' => 'required|exists:users,id,role,student',
         ]);
 
-        Enrollment::firstOrCreate(
-            ['class_id' => $classroom->id, 'student_id' => $data['student_id']],
-            ['status' => 'active'],
-        );
+        DB::transaction(function () use ($classroom, $data) {
+            $locked = Classroom::whereKey($classroom->id)->lockForUpdate()->firstOrFail();
+            $enrollment = Enrollment::where('class_id', $locked->id)
+                ->where('student_id', $data['student_id'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($enrollment) {
+                if ($enrollment->status !== 'active') {
+                    $enrollment->status = 'active';
+                    if (array_key_exists('dropped_at', $enrollment->getAttributes())) {
+                        $enrollment->dropped_at = null;
+                    }
+                    $enrollment->updated_at = now();
+                    $enrollment->save();
+                }
+            } else {
+                Enrollment::create([
+                    'class_id' => $locked->id,
+                    'student_id' => $data['student_id'],
+                    'status' => 'active',
+                ]);
+            }
+        });
 
         return back()->with('success', 'Student enrolled in this class.');
     }

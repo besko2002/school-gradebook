@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SchoolYear;
 use App\Models\Semester;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SemesterController extends Controller
 {
@@ -26,8 +27,13 @@ class SemesterController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'school_year_id' => 'required|exists:school_years,id',
-            'name' => 'required|string|max:255',
+            'school_year_id' => 'required|integer|exists:school_years,id',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('semesters', 'name')->where('school_year_id', $request->input('school_year_id')),
+            ],
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
@@ -49,8 +55,15 @@ class SemesterController extends Controller
     public function update(Request $request, Semester $semester)
     {
         $data = $request->validate([
-            'school_year_id' => 'required|exists:school_years,id',
-            'name' => 'required|string|max:255',
+            'school_year_id' => 'required|integer|exists:school_years,id',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('semesters', 'name')
+                    ->where('school_year_id', $request->input('school_year_id'))
+                    ->ignore($semester->id),
+            ],
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
             'is_active' => 'sometimes|boolean',

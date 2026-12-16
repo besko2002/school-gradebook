@@ -16,9 +16,11 @@ handles authentication, session cookies, CSRF protection, and route dispatch.
 | View published grades | Own course gradebook | Own scores in enrolled courses |
 
 Administrators provision inactive teacher and student accounts and share hashed,
-single-use, 48-hour activation links. Role-specific portals use student numbers or
-staff email. Legacy registration/invites remain for compatibility. Existing account
-records are retained. No mail delivery is claimed.
+single-use, 48-hour activation links rendered directly in private/no-store views
+(never flashed into session storage). All staff and student accounts sign in with
+email on `/login`; student numbers are school identifiers shown on rosters,
+report cards, and transcripts. Legacy registration/invites remain for compatibility.
+Existing account records are retained. No mail delivery is claimed.
 
 ## Data and enrollment
 
@@ -363,3 +365,40 @@ released 1/2 → non-writing preview → import → duplicate no-op → draft sc
 quarter publication → student's own 50.00% breakdown. No browser errors; mobile
 fits. See README for commands and `storage/app/verification/quiz-transfer/` for
 evidence. No blockers found; unattended/automatic transfer remains disabled.
+
+## Production Hardening, Indexing, and Academic Modules
+
+### Lock-Order, Validation, Token Handling & Route Caching
+- **Class Lock Ordering:** `Admin\ClassroomController::assignTeacher`, `assignSemester`, and `enrollStudent` execute inside `DB::transaction` and acquire `Classroom::whereKey(...)->lockForUpdate()->firstOrFail()` first, matching the `class → quarter_gradebook → assessment` lock hierarchy.
+- **Re-enrollment Reactivation:** Enrolling a previously dropped/completed student via admin enrollment or student class invite reactivates the existing `Enrollment` row (`status = 'active'`) rather than silently leaving it inactive via `firstOrCreate`.
+- **Invite Ownership:** Invite revocation (`TeacherClassroomController::revokeInvite`) checks current classroom ownership (`$classroom->teacher_id === $request->user()->id`) under the class lock rather than original invite issuer.
+- **Referential Integrity & Composite Uniqueness:** `Admin\SemesterController`, `Admin\QuarterController`, and `Admin\SectionController` enforce `(school_year_id, name)` and `(semester_id, name)` uniqueness, validate parent-child term relationships, and reject reparenting a quarter's `semester_id` once `quarter_gradebooks` exist.
+- **One-Time Token Rendering:** Account activation links (`Admin\AccountController`) and class invite links (`TeacherClassroomController::storeInvite`) render directly in `Cache-Control: private, no-store, max-age=0` views instead of flashing raw bearer tokens into session cookies.
+- **Zero Closure Routes:** All web and API routes use dedicated controllers (`DashboardController`, `TeacherClassroomController`, `StudentClassroomController`, `AuthController`, `Api\AuthController`, etc.), enabling `php artisan route:cache` in CI and production.
+
+### PostgreSQL JSONB Indexing, Configurable Grading Scales & GPA Engine
+- Migration `2026_11_29_000001_add_publication_gin_indexes_and_grading_scales` adds PostgreSQL `GIN` indexes on `quarter_publications(snapshot)` and `semester_publications(snapshot)`, adds `credit_hours` (`decimal(5,2)`, default `1.00`) to `classes`, and introduces `grading_scales`.
+- `App\Actions\AcademicStanding` (and convenience helpers on `App\Support\PublishedResults`) maps percentages to letter grades and 4.0 GPA points using exact BCMath arithmetic (16-digit intermediate precision, half-up to 2 decimals) and computes multi-course credit-weighted term and cumulative GPA. When `grading_scales` is unseeded, it falls back deterministically to the built-in A/B/C/D/F 4.0 bands.
+
+### Attendance Management Module
+- Migration `2026_11_29_000002_create_attendance_tables` creates `attendance_sessions` (unique `(class_id, session_date)`) and `attendance_records` (unique `(attendance_session_id, student_id)`, statuses `present`, `absent`, `late`, `excused`).
+- `AttendanceController` authorizes teacher bulk marking against `ClassroomPolicy::update` under a class row lock and ensures only active roster students can be recorded. Students view only their own records; guardians view a read-only single-student attendance summary on `GuardianPortalController::index`.
+- `App\Support\AttendanceSummary` computes BCMath attendance rates as `(present + late) / (present + late + absent) * 100` (excluding `excused` sessions from the denominator unless all sessions are excused).
+
+### Explainable At-Risk Student Early-Warning Engine
+- `App\Actions\DetectAtRiskStudents` deterministically scores every actively enrolled student (`0–100`) into `low` (`<25`), `medium` (`25–49`), or `high` (`>=50`) risk with human-readable `reasons: string[]` based on:
+  1. Current published or draft grade percentage and declining quarter-over-quarter trend,
+  2. Missing assessment scores and unsubmitted published quizzes,
+  3. Attendance rate and unexcused absences (`AttendanceRecord`).
+- Surfaced on the Teacher dashboard, Teacher course workspace, Admin dashboard, and `/api/v1/classes/{classroom}/at-risk`.
+
+### Multi-Subject Official Transcripts & Cryptographic Verification
+- Migration `2026_11_29_000003_create_transcript_verifications_table` stores deterministic HMAC-SHA256 verification proofs (`code`, `digest`, safe non-PII `metadata`).
+- `App\Actions\BuildStudentTranscript` aggregates all published `SemesterPublication` records for a student in a semester/school year with latest append-only correction overlays (`PublishedResults::semesterSnapshot`), computes credit-weighted GPA, letter grades, and attendance summary, and generates a deterministic `TR-<16-HEX>` code bound to immutable publication IDs + latest revision IDs.
+- Printable views (`@media print` in `public/portal.css`) are available to students (`GET /my-transcripts/{semester}`) and linked guardians (`GET /guardian/students/{student}/transcripts/{semester}`).
+- Public read-only verification (`GET /verify/{code}`, HTML and JSON) returns verification status, student initials, masked student number, term, credit totals, GPA, standing, and SHA-256 hash proof without exposing email, full name, or classmate data.
+
+### Versioned Sanctum REST API (`/api/v1/*`)
+- `User` uses `Laravel\Sanctum\HasApiTokens` backed by `personal_access_tokens` (`2026_11_29_000004_create_personal_access_tokens_table`).
+- `POST /api/v1/tokens` exchanges verified active email/password credentials for a Sanctum Bearer token; `DELETE /api/v1/tokens/current` revokes it.
+- Protected endpoints (`auth:sanctum` + `EnsureActiveApiUser`) expose `/api/v1/me`, `/api/v1/classes`, `/api/v1/classes/{classroom}/attendance`, `/api/v1/classes/{classroom}/at-risk`, and `/api/v1/transcripts/{semester}` with strict role and class-ownership scoping, while legacy `/api/*` endpoints remain intact.

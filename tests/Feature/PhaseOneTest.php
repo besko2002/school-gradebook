@@ -31,12 +31,16 @@ class PhaseOneTest extends TestCase
             'email' => 'ada@example.test',
         ]);
 
-        $response->assertRedirect(route('admin.teachers'));
-        $response->assertSessionHas('activation_url');
-        $this->assertStringNotContainsStringIgnoringCase('email sent', (string) session('success'));
+        $response->assertOk()
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSee('No email has been sent');
+        $activationUrl = (string) $response->viewData('activationUrl');
+        $this->assertNotSame('', $activationUrl);
 
         $teacher = User::where('email', 'ada@example.test')->firstOrFail();
-        $token = $this->tokenFromActivationUrl($response->getSession()->get('activation_url'));
+        $token = $this->tokenFromActivationUrl($activationUrl);
+        $this->assertStringNotContainsString($token, json_encode(session()->all()));
 
         $this->assertFalse($teacher->is_active);
         $this->assertNull($teacher->activated_at);
@@ -113,17 +117,18 @@ class PhaseOneTest extends TestCase
             'name' => 'Grace Teacher',
             'email' => 'grace@example.test',
         ]);
-        $created->assertSessionHas('activation_url');
+        $created->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
 
         $teacher = User::where('email', 'grace@example.test')->firstOrFail();
-        $firstToken = $this->tokenFromActivationUrl($created->getSession()->get('activation_url'));
+        $firstToken = $this->tokenFromActivationUrl((string) $created->viewData('activationUrl'));
+        $this->assertStringNotContainsString($firstToken, json_encode(session()->all()));
 
         $regenerated = $this->from(route('admin.teachers'))
             ->post(route('admin.users.activation-link', $teacher));
-        $regenerated->assertRedirect(route('admin.teachers'));
-        $regenerated->assertSessionHas('activation_url');
+        $regenerated->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
 
-        $secondToken = $this->tokenFromActivationUrl($regenerated->getSession()->get('activation_url'));
+        $secondToken = $this->tokenFromActivationUrl((string) $regenerated->viewData('activationUrl'));
+        $this->assertStringNotContainsString($secondToken, json_encode(session()->all()));
         $this->assertNotSame($firstToken, $secondToken);
 
         $teacher->refresh();
@@ -517,11 +522,11 @@ class PhaseOneTest extends TestCase
             'email' => 'new-student@example.test',
             'student_number' => 'S-5001',
         ]);
-        $created->assertRedirect(route('admin.students'));
-        $created->assertSessionHas('activation_url');
+        $created->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
 
         $student = User::where('email', 'new-student@example.test')->firstOrFail();
-        $token = $this->tokenFromActivationUrl($created->getSession()->get('activation_url'));
+        $token = $this->tokenFromActivationUrl((string) $created->viewData('activationUrl'));
+        $this->assertStringNotContainsString($token, json_encode(session()->all()));
 
         $this->assertFalse($student->is_active);
         $this->assertSame(hash('sha256', $token), $student->activation_token_hash);
